@@ -1,1 +1,11 @@
-datasets/ 
+datasets/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# YOLO inference output
+runs/
+
+# Virtual environment
+.venv/
