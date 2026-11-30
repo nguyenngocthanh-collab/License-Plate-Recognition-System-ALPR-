@@ -41,3 +41,5 @@ data/output/
 # Inference output
 runs/
 inference_outputs/
+
+/datasets/
