@@ -1,11 +1,43 @@
-datasets/
-
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
+.Python
 
-# YOLO inference output
-runs/
-
-# Virtual environment
+# Environments and packaging
 .venv/
+venv/
+env/
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# Test and analysis output
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Datasets and local media (keep dataset configuration files)
+datasets/raw/
+datasets/processed/
+data/input/
+data/output/
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.avi
+
+# Inference output
+runs/
+inference_outputs/
