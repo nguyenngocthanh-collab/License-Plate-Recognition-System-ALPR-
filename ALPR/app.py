@@ -37,11 +37,11 @@ if uploaded_file is not None:
     image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
 
     st.subheader("Ảnh đầu vào")
-    st.image(image, caption="Ảnh đã tải lên", use_container_width=True)
+    st.image(image, caption="Ảnh đã tải lên", width="stretch")
 
     st.divider()
 
-    if st.button("🔍 Nhận diện biển số", use_container_width=True):
+    if st.button("🔍 Nhận diện biển số", width="stretch"):
         with st.spinner("Đang xử lý ảnh..."):
             try:
                 result = service.recognize(image_bgr)

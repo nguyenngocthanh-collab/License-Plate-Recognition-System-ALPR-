@@ -2,3 +2,5 @@ streamlit
 numpy
 opencv-python
 Pillow
+ultralytics
+easyocr
