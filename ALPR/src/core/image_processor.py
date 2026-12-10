@@ -97,3 +97,4 @@ class ImageProcessor:
         )
 
         return np.ascontiguousarray(resized)
+
