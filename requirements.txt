@@ -4,4 +4,6 @@ Pillow
 streamlit
 ultralytics
 easyocr
+matplotlib
+pandas
 pytest
