@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from src.core.ocr import EasyOCRReader
+from src.models.schemas import OCRConfig
 
 
 class Reader:
@@ -28,3 +29,22 @@ def test_ocr_returns_none_for_empty_or_non_alphanumeric_result():
 def test_ocr_rejects_empty_image():
     with pytest.raises(ValueError):
         EasyOCRReader(reader=Reader([])).read(np.empty((0, 0), dtype=np.uint8))
+
+
+def test_ocr_detailed_keeps_format_and_fixes_vn_confusions():
+    top = ([[0, 0], [10, 0], [10, 5], [0, 5]], "29-81", 0.85)
+    bottom = ([[0, 10], [10, 10], [10, 15], [0, 15]], "456.7O", 0.92)
+    ocr = EasyOCRReader(reader=Reader([bottom, top]))
+
+    raw_fmt = ocr.read_detailed(
+        np.ones((20, 20), dtype=np.uint8),
+        config=OCRConfig(normalize_output=False, fix_vn_confusions=False),
+    )
+    assert raw_fmt.final_text == "29-81 456.7O"
+    assert len(raw_fmt.boxes) == 2
+
+    fixed = ocr.read_detailed(
+        np.ones((20, 20), dtype=np.uint8),
+        config=OCRConfig(normalize_output=True, fix_vn_confusions=True),
+    )
+    assert fixed.final_text == "29B145670"

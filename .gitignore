@@ -41,5 +41,6 @@ data/output/
 # Inference output
 runs/
 inference_outputs/
+ALPR/models/easyocr/
 
 /datasets/

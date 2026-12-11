@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from src.core.image_processor import ImageProcessor
-from src.models.schemas import Detection
+from src.models.schemas import Detection, PreprocessConfig
 
 
 def test_crop_clips_bounds_and_preserves_original():
@@ -29,3 +29,44 @@ def test_preprocess_grayscale_and_color():
     assert processor.preprocess(bgr).shape == (8, 10)
     with pytest.raises(ValueError):
         processor.preprocess(np.empty((0, 0), dtype=np.uint8))
+
+
+def test_preprocess_with_steps_all_dip_filters():
+    processor = ImageProcessor()
+    plate = np.tile(np.linspace(40, 210, 40, dtype=np.uint8), (20, 1))
+    plate_bgr = np.stack([plate, plate, plate], axis=2)
+
+    cfg = PreprocessConfig(
+        enabled=True,
+        color_mode="gray",
+        denoise_method="gaussian",
+        denoise_kernel=3,
+        contrast_method="gamma",
+        gamma=0.7,
+        sharpen_method="unsharp",
+        sharpen_strength=1.0,
+        threshold_method="otsu",
+        scale_factor=2.0,
+        interpolation="cubic",
+    )
+    out, steps = processor.preprocess_with_steps(plate_bgr, cfg)
+    assert out.shape == (40, 80)
+    assert [s.key for s in steps] == [
+        "crop",
+        "color",
+        "denoise",
+        "contrast",
+        "sharpen",
+        "threshold",
+        "resize",
+    ]
+    assert steps[5].extra_info is not None and "Otsu" in steps[5].extra_info
+
+
+def test_preprocess_disabled_returns_raw_crop():
+    processor = ImageProcessor()
+    plate = np.full((12, 24, 3), 120, dtype=np.uint8)
+    out, steps = processor.preprocess_with_steps(plate, PreprocessConfig(enabled=False))
+    assert out.shape == (12, 24, 3)
+    assert len(steps) == 1
+    assert steps[0].key == "raw_crop"
