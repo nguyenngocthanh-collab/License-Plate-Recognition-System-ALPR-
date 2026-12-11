@@ -1,1 +1,6 @@
--r ../requirements.txt
+streamlit
+numpy
+opencv-python
+Pillow
+ultralytics
+easyocr
