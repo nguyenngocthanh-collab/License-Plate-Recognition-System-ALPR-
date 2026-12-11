@@ -48,3 +48,14 @@ def test_ocr_detailed_keeps_format_and_fixes_vn_confusions():
         config=OCRConfig(normalize_output=True, fix_vn_confusions=True),
     )
     assert fixed.final_text == "29B145670"
+
+
+def test_ocr_fixes_z_and_2_by_position():
+    # Pos 0-1 (province) should turn Z->2; pos 2 (series) turns 2->Z; pos 3+ on 8-char car turns Z->2
+    row = ([[0, 0], [20, 0], [20, 10], [0, 10]], "Z92Z1234", 0.90)
+    ocr = EasyOCRReader(reader=Reader([row]))
+    detail = ocr.read_detailed(
+        np.ones((20, 40), dtype=np.uint8),
+        config=OCRConfig(normalize_output=True, fix_vn_confusions=True, plate_format="car_1_letter"),
+    )
+    assert detail.final_text == "29Z21234"

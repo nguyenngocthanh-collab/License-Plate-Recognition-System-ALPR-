@@ -65,19 +65,25 @@ class PreprocessConfig:
     global_threshold: int = 127
     adaptive_block_size: int = 15
     adaptive_c: int = 5
+    morphology_method: str = "none"
+    morphology_kernel: int = 3
     scale_factor: float = 2.0
     interpolation: str = "cubic"
+    border_margin: int = 0
 
 
 @dataclass(slots=True)
 class OCRConfig:
     """Configurable parameters for EasyOCR reading and post-processing."""
 
-    min_confidence: float = 0.20
+    min_confidence: float = 0.15
     decoder: str = "greedy"
     use_allowlist: bool = True
+    low_text: float = 0.30
+    text_threshold: float = 0.65
     normalize_output: bool = True
     fix_vn_confusions: bool = False
+    plate_format: str = "auto"
 
 
 @dataclass(frozen=True, slots=True)

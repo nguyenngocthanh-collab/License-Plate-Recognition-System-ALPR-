@@ -142,3 +142,86 @@ def build_histogram_figure(
     ax.legend(fontsize=8, loc="upper right")
     fig.tight_layout()
     return fig
+
+
+def segment_plate_characters(
+    plate_image: np.ndarray,
+    min_height_ratio: float = 0.22,
+    max_height_ratio: float = 0.92,
+    min_aspect: float = 0.12,
+    max_aspect: float = 1.25,
+) -> tuple[np.ndarray, list[tuple[tuple[int, int, int, int], np.ndarray]]]:
+    """
+    Segment individual character candidates using classic DIP (Otsu + Contours).
+
+    Returns an annotated BGR image and a reading-ordered list of (bbox, crop) pairs.
+    """
+    if plate_image.ndim == 3:
+        gray = cv2.cvtColor(plate_image, cv2.COLOR_BGR2GRAY)
+        canvas = plate_image.copy()
+    else:
+        gray = plate_image.copy()
+        canvas = cv2.cvtColor(plate_image, cv2.COLOR_GRAY2BGR)
+
+    h_img, w_img = gray.shape[:2]
+    if h_img == 0 or w_img == 0:
+        return canvas, []
+
+    # Ensure foreground characters are white (255) on black background (0).
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    border_pixels = np.concatenate([binary[0, :], binary[-1, :], binary[:, 0], binary[:, -1]])
+    if float(np.mean(border_pixels)) > 127.0:
+        binary = cv2.bitwise_not(binary)
+
+    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    candidates: list[tuple[int, int, int, int]] = []
+    for cnt in contours:
+        x, y, w, h = cv2.boundingRect(cnt)
+        h_ratio = h / max(1, h_img)
+        aspect = w / max(1, h)
+        if min_height_ratio <= h_ratio <= max_height_ratio and min_aspect <= aspect <= max_aspect:
+            if w * h >= max(16, int(0.002 * h_img * w_img)):
+                candidates.append((x, y, w, h))
+
+    if not candidates:
+        return canvas, []
+
+    # Sort into rows top-to-bottom, then left-to-right.
+    candidates.sort(key=lambda b: b[1] + b[3] / 2.0)
+    median_h = float(np.median([b[3] for b in candidates]))
+    rows: list[dict] = []
+    for box in candidates:
+        cy = box[1] + box[3] / 2.0
+        matched = None
+        for row in rows:
+            if abs(cy - row["cy"]) < median_h * 0.65:
+                matched = row
+                break
+        if matched is None:
+            rows.append({"cy": cy, "boxes": [box]})
+        else:
+            matched["boxes"].append(box)
+            matched["cy"] = float(np.mean([b[1] + b[3] / 2.0 for b in matched["boxes"]]))
+
+    rows.sort(key=lambda r: r["cy"])
+    ordered: list[tuple[int, int, int, int]] = []
+    for row in rows:
+        row["boxes"].sort(key=lambda b: b[0])
+        ordered.extend(row["boxes"])
+
+    results: list[tuple[tuple[int, int, int, int], np.ndarray]] = []
+    for idx, (x, y, w, h) in enumerate(ordered, start=1):
+        cv2.rectangle(canvas, (x, y), (x + w, y + h), (0, 140, 255), 2)
+        cv2.putText(
+            canvas,
+            str(idx),
+            (x, max(12, y - 4)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (0, 140, 255),
+            1,
+            cv2.LINE_AA,
+        )
+        results.append(((x, y, w, h), gray[y : y + h, x : x + w].copy()))
+
+    return canvas, results

@@ -70,3 +70,14 @@ def test_preprocess_disabled_returns_raw_crop():
     assert out.shape == (12, 24, 3)
     assert len(steps) == 1
     assert steps[0].key == "raw_crop"
+
+
+def test_segment_plate_characters_extracts_characters():
+    import cv2
+    from src.core.visualizer import segment_plate_characters
+
+    plate = np.full((80, 260), 240, dtype=np.uint8)
+    cv2.putText(plate, "30A56", (15, 62), cv2.FONT_HERSHEY_SIMPLEX, 1.8, 15, 4, cv2.LINE_AA)
+    annotated, chars = segment_plate_characters(plate)
+    assert annotated.shape == (80, 260, 3)
+    assert len(chars) >= 5

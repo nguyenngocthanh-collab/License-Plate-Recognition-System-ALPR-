@@ -17,8 +17,9 @@ from src.core.visualizer import (
     build_histogram_figure,
     draw_ocr_boxes,
     draw_yolo_detections,
+    segment_plate_characters,
 )
-from src.models.schemas import DetectorConfig, OCRConfig, PreprocessConfig
+from src.models.schemas import Detection, DetectorConfig, OCRConfig, PreprocessConfig
 from src.services.recognition_service import RecognitionService
 
 
@@ -31,9 +32,9 @@ st.set_page_config(
 
 PRESETS: dict[str, dict] = {
     "default": {
-        "label": "Mặc định báo cáo (Gray + Bilateral + CLAHE + ×2 Bicubic)",
+        "label": "Mặc định báo cáo (Gray + Bilateral + CLAHE + ×2.5 Bicubic + Đệm viền)",
         "enabled": True,
-        "padding_x": 0.05,
+        "padding_x": 0.06,
         "padding_y": 0.08,
         "color_mode": "gray",
         "denoise_method": "bilateral",
@@ -53,8 +54,11 @@ PRESETS: dict[str, dict] = {
         "global_threshold": 127,
         "adaptive_block_size": 15,
         "adaptive_c": 5,
-        "scale_factor": 2.0,
+        "morphology_method": "none",
+        "morphology_kernel": 3,
+        "scale_factor": 2.5,
         "interpolation": "cubic",
+        "border_margin": 12,
     },
     "raw_baseline": {
         "label": "Không tiền xử lý (Baseline - Ảnh cắt thô)",
@@ -79,8 +83,11 @@ PRESETS: dict[str, dict] = {
         "global_threshold": 127,
         "adaptive_block_size": 15,
         "adaptive_c": 5,
+        "morphology_method": "none",
+        "morphology_kernel": 3,
         "scale_factor": 1.0,
         "interpolation": "cubic",
+        "border_margin": 0,
     },
     "low_light": {
         "label": "Thiếu sáng / Tương phản thấp (Gamma 0.55 + CLAHE 3.5 + Unsharp)",
@@ -105,13 +112,16 @@ PRESETS: dict[str, dict] = {
         "global_threshold": 127,
         "adaptive_block_size": 15,
         "adaptive_c": 5,
+        "morphology_method": "none",
+        "morphology_kernel": 3,
         "scale_factor": 2.5,
         "interpolation": "cubic",
+        "border_margin": 12,
     },
     "noisy_blur": {
         "label": "Nhiễu hạt / Mờ (Median 5×5 + CLAHE + Unsharp + ×2.5 Bicubic)",
         "enabled": True,
-        "padding_x": 0.05,
+        "padding_x": 0.06,
         "padding_y": 0.08,
         "color_mode": "gray",
         "denoise_method": "median",
@@ -131,13 +141,16 @@ PRESETS: dict[str, dict] = {
         "global_threshold": 127,
         "adaptive_block_size": 15,
         "adaptive_c": 5,
+        "morphology_method": "close",
+        "morphology_kernel": 2,
         "scale_factor": 2.5,
         "interpolation": "cubic",
+        "border_margin": 12,
     },
     "uneven_light": {
         "label": "Bóng đổ / Ánh sáng không đều (Gaussian + CLAHE + Adaptive Threshold)",
         "enabled": True,
-        "padding_x": 0.05,
+        "padding_x": 0.06,
         "padding_y": 0.08,
         "color_mode": "gray",
         "denoise_method": "gaussian",
@@ -157,8 +170,11 @@ PRESETS: dict[str, dict] = {
         "global_threshold": 127,
         "adaptive_block_size": 21,
         "adaptive_c": 7,
-        "scale_factor": 2.0,
+        "morphology_method": "close",
+        "morphology_kernel": 2,
+        "scale_factor": 2.5,
         "interpolation": "cubic",
+        "border_margin": 12,
     },
 }
 
@@ -172,8 +188,12 @@ def _apply_preset_to_state(preset_key: str) -> None:
 
 
 def _init_session_defaults() -> None:
-    if "prep_enabled" not in st.session_state:
-        _apply_preset_to_state("default")
+    for field, value in PRESETS["default"].items():
+        if field == "label":
+            continue
+        state_key = f"prep_{field}"
+        if state_key not in st.session_state:
+            st.session_state[state_key] = value
     if "selected_preset_key" not in st.session_state:
         st.session_state["selected_preset_key"] = "default"
 
@@ -469,10 +489,30 @@ def _render_stage2_controls() -> PreprocessConfig:
                 key="prep_adaptive_c",
             )
 
-    c1, c2 = st.columns(2)
+    morphology_method = st.selectbox(
+        "6. Phép toán hình thái học (Morphology)",
+        options=["none", "close", "open", "dilate", "erode"],
+        format_func=lambda m: {
+            "none": "Không dùng",
+            "close": "Closing (Nối nét chữ bị đứt)",
+            "open": "Opening (Xóa nhiễu hạt nhỏ)",
+            "dilate": "Dilation (Làm dày vùng sáng)",
+            "erode": "Erosion (Làm mảnh nét chữ đen)",
+        }[m],
+        key="prep_morphology_method",
+        disabled=not enabled,
+    )
+    if enabled and morphology_method != "none":
+        st.select_slider(
+            "Kernel Morphology",
+            options=[2, 3, 4, 5],
+            key="prep_morphology_kernel",
+        )
+
+    c1, c2, c3 = st.columns(3)
     with c1:
         scale_factor = st.slider(
-            "6. Phóng đại ảnh (Scale)",
+            "7. Phóng đại (Scale)",
             min_value=1.0,
             max_value=4.0,
             step=0.25,
@@ -481,11 +521,21 @@ def _render_stage2_controls() -> PreprocessConfig:
         )
     with c2:
         interpolation = st.selectbox(
-            "Nội suy (Interpolation)",
+            "Nội suy",
             options=["cubic", "linear", "nearest", "area"],
             format_func=lambda m: f"INTER_{m.upper()}",
             key="prep_interpolation",
             disabled=not enabled,
+        )
+    with c3:
+        border_margin = st.slider(
+            "Đệm viền (px)",
+            min_value=0,
+            max_value=30,
+            step=2,
+            key="prep_border_margin",
+            disabled=not enabled,
+            help="Tăng lề xung quanh biển số để CRAFT không bỏ sót chữ số ở mép trái/phải.",
         )
 
     return PreprocessConfig(
@@ -510,26 +560,48 @@ def _render_stage2_controls() -> PreprocessConfig:
         global_threshold=st.session_state["prep_global_threshold"],
         adaptive_block_size=st.session_state["prep_adaptive_block_size"],
         adaptive_c=st.session_state["prep_adaptive_c"],
+        morphology_method=morphology_method,
+        morphology_kernel=st.session_state["prep_morphology_kernel"],
         scale_factor=scale_factor,
         interpolation=interpolation,
+        border_margin=border_margin,
     )
 
 
-def _render_stage3_controls() -> OCRConfig:
-    st.markdown("**🎛️ Tham số EasyOCR & Hậu xử lý**")
+def _render_stage3_controls() -> tuple[OCRConfig, float, float]:
+    st.markdown("**🎛️ Tham số EasyOCR, Tách ký tự & Hậu xử lý**")
     min_conf = st.slider(
         "Ngưỡng tin cậy ký tự (Min OCR Conf)",
         min_value=0.0,
         max_value=0.90,
-        value=0.20,
+        value=0.10,
         step=0.05,
-        help="Loại bỏ các cụm ký tự có độ tin cậy EasyOCR thấp hơn ngưỡng này.",
+        help="Giảm xuống 0.05-0.10 nếu bị đọc thiếu các chữ số mờ hoặc nhỏ.",
     )
+    c_lt, c_tt = st.columns(2)
+    with c_lt:
+        low_text = st.slider(
+            "CRAFT Low Text",
+            min_value=0.10,
+            max_value=0.60,
+            value=0.30,
+            step=0.05,
+            help="Hạ xuống (0.20-0.30) giúp CRAFT không bỏ sót chữ số mảnh ở rìa.",
+        )
+    with c_tt:
+        text_threshold = st.slider(
+            "CRAFT Text Threshold",
+            min_value=0.30,
+            max_value=0.90,
+            value=0.65,
+            step=0.05,
+            help="Ngưỡng xác định tâm vùng chữ của CRAFT.",
+        )
     decoder = st.radio(
         "Bộ giải mã CTC (Decoder)",
         options=["greedy", "beamsearch"],
         horizontal=True,
-        help="Greedy nhanh hơn; Beam Search có thể cải thiện chuỗi mờ nhưng chậm hơn.",
+        help="Beam Search cân nhắc nhiều ứng viên chuỗi hơn khi chữ số bị mờ/dễ nhầm.",
     )
     use_allowlist = st.checkbox(
         "Giới hạn tập ký tự (A-Z, 0-9)",
@@ -542,16 +614,40 @@ def _render_stage3_controls() -> OCRConfig:
         help="Tắt để giữ định dạng gốc phục vụ quan sát trực tiếp (ví dụ: 17-AE 017.89).",
     )
     fix_vn_confusions = st.checkbox(
-        "Sửa lỗi ký tự dễ nhầm theo cấu trúc biển số VN (0/O, 1/I, 8/B...)",
-        value=False,
-        help="Áp dụng quy tắc hậu xử lý theo vị trí (Mục 2.6.3 & 6.3 trong báo cáo).",
+        "Hiệu chỉnh nhầm lẫn chữ/số theo cấu trúc biển số VN (Z↔2, O↔0, I↔1, B↔8)",
+        value=True,
+        help="Ép đúng kiểu số/chữ theo vị trí trên biển số VN (2 số đầu: mã tỉnh -> số; vị trí 3: seri -> chữ; đuôi -> số).",
     )
-    return OCRConfig(
-        min_confidence=min_conf,
-        decoder=decoder,
-        use_allowlist=use_allowlist,
-        normalize_output=normalize_output,
-        fix_vn_confusions=fix_vn_confusions,
+    plate_format = st.selectbox(
+        "Khuôn dạng biển số VN áp dụng khi hiệu chỉnh",
+        options=["auto", "car_1_letter", "moto_2_letter"],
+        format_func=lambda f: {
+            "auto": "Tự động nhận biết (≤8 ký tự: Ô tô, ≥9 ký tự: Xe máy)",
+            "car_1_letter": "Ô tô 1 chữ cái (NN-X DDDDD — vị trí 4 luôn là SỐ)",
+            "moto_2_letter": "Xe máy 2 chữ cái (NN-XX DDDDD — vị trí 3-4 là CHỮ)",
+        }[f],
+        disabled=not fix_vn_confusions,
+    )
+    st.markdown("**✂️ Tham số tách từng ký tự (Xử lý ảnh Contour)**")
+    c_sh1, c_sh2 = st.columns(2)
+    with c_sh1:
+        min_h_ratio = st.slider("Cao tối thiểu (% ảnh)", 0.10, 0.50, 0.22, 0.02)
+    with c_sh2:
+        max_h_ratio = st.slider("Cao tối đa (% ảnh)", 0.55, 0.98, 0.92, 0.02)
+
+    return (
+        OCRConfig(
+            min_confidence=min_conf,
+            decoder=decoder,
+            use_allowlist=use_allowlist,
+            low_text=low_text,
+            text_threshold=text_threshold,
+            normalize_output=normalize_output,
+            fix_vn_confusions=fix_vn_confusions,
+            plate_format=plate_format,
+        ),
+        min_h_ratio,
+        max_h_ratio,
     )
 
 
@@ -571,6 +667,8 @@ def main() -> None:
     if image_bgr is None:
         return
 
+    top_summary_placeholder = st.empty()
+
     st.divider()
 
     # =========================================================================
@@ -580,22 +678,38 @@ def main() -> None:
     s1_left, s1_right = st.columns([1.0, 2.0], gap="large")
     with s1_left:
         det_cfg = _render_stage1_controls()
+        force_full_image = st.checkbox(
+            "Dùng toàn bộ ảnh làm vùng biển số (ảnh chụp cận cảnh)",
+            value=False,
+            help="Bật nếu ảnh tải lên chỉ chụp sát biển số hoặc YOLO không bắt được khung.",
+        )
 
     # Run Stage 1 detection immediately so Stage 1 shows live BBox right away!
     with st.spinner("Đang chạy phát hiện vùng biển số..."):
         t0 = time.perf_counter()
-        detections = service.detect_plates(image_bgr, det_cfg)
+        detections = (
+            []
+            if force_full_image
+            else service.detect_plates(image_bgr, det_cfg)
+        )
         yolo_ms = (time.perf_counter() - t0) * 1000.0
+
+    used_full_fallback = False
+    if not detections:
+        h_img, w_img = image_bgr.shape[:2]
+        detections = [Detection(bbox=(0, 0, w_img, h_img), confidence=1.0)]
+        used_full_fallback = True
 
     selected_idx = 0
     with s1_right:
-        if not detections:
+        if used_full_fallback and not force_full_image:
             st.warning(
-                "Không phát hiện được vùng biển số nào với ngưỡng Confidence hiện tại. "
-                "Hãy thử giảm **Ngưỡng tin cậy (Confidence)** ở cột bên trái."
+                "YOLO chưa phát hiện khung biển số ở ngưỡng Confidence hiện tại — "
+                "đã tự động chuyển sang chế độ dùng toàn bộ ảnh để vẫn chạy được Giai đoạn 2, 3, 4. "
+                "Bạn có thể giảm **Confidence** ở cột trái để YOLO dò lại."
             )
-            st.image(bgr_to_rgb(image_bgr), caption="Ảnh gốc (0 vùng phát hiện)", width="stretch")
-            return
+        elif force_full_image:
+            st.info("Đang dùng toàn bộ ảnh làm vùng biển số đầu vào cho Giai đoạn 2 & 3.")
 
         if len(detections) > 1:
             selected_idx = st.selectbox(
@@ -608,9 +722,9 @@ def main() -> None:
             )
 
         m1, m2, m3 = st.columns(3)
-        m1.metric("Số biển phát hiện", f"{len(detections)}")
+        m1.metric("Số biển phát hiện", "0 (Dùng toàn ảnh)" if used_full_fallback else f"{len(detections)}")
         m2.metric("Thời gian YOLO", f"{yolo_ms:.1f} ms")
-        m3.metric("Độ tin cậy biển chọn", f"{detections[selected_idx].confidence:.2%}")
+        m3.metric("Độ tin cậy vùng chọn", f"{detections[selected_idx].confidence:.2%}")
 
         annotated_yolo = draw_yolo_detections(
             image_bgr, detections, selected_index=selected_idx
@@ -620,7 +734,7 @@ def main() -> None:
         st.image(
             bgr_to_rgb(annotated_yolo),
             caption=(
-                f"Ảnh phát hiện Bounding Box (YOLO) — Đang phân tích Biển #{selected_idx + 1}: "
+                f"Ảnh phát hiện Bounding Box — Đang phân tích Vùng #{selected_idx + 1}: "
                 f"tọa độ ({x1}, {y1}, {x2}, {y2}), kích thước {x2 - x1}×{y2 - y1} px"
             ),
             width="stretch",
@@ -704,49 +818,85 @@ def main() -> None:
     st.divider()
 
     # =========================================================================
-    # TẦNG 3: NHẬN DẠNG KÝ TỰ (EasyOCR) & HẬU XỬ LÝ
+    # TẦNG 3: NHẬN DẠNG KÝ TỰ (EasyOCR) & TÁCH KÝ TỰ + TRÍCH XUẤT TEXT
     # =========================================================================
-    st.header("3️⃣ Giai đoạn 3: Nhận dạng ký tự quang học (EasyOCR) & Hậu xử lý")
+    st.header("3️⃣ Giai đoạn 3: Tách & Nhận dạng ký tự (OCR) ➔ Trích xuất Biển số thành Text")
     s3_left, s3_right = st.columns([1.0, 2.0], gap="large")
     with s3_left:
-        ocr_cfg = _render_stage3_controls()
+        ocr_cfg, min_h_ratio, max_h_ratio = _render_stage3_controls()
 
-    with st.spinner("Đang nhận dạng ký tự bằng EasyOCR..."):
+    with st.spinner("Đang tách ký tự và nhận dạng bằng EasyOCR..."):
         t_ocr_start = time.perf_counter()
         ocr_detail = service.ocr_reader.read_detailed(preprocessed_plate, config=ocr_cfg)
         ocr_ms = (time.perf_counter() - t_ocr_start) * 1000.0
 
+    seg_annotated, seg_chars = segment_plate_characters(
+        preprocessed_plate,
+        min_height_ratio=min_h_ratio,
+        max_height_ratio=max_h_ratio,
+    )
+
     with s3_right:
         annotated_ocr = draw_ocr_boxes(preprocessed_plate, ocr_detail)
-        c_img, c_res = st.columns([1.2, 1.0], gap="medium")
-
-        with c_img:
+        v_col1, v_col2 = st.columns(2, gap="medium")
+        with v_col1:
             st.image(
                 bgr_to_rgb(annotated_ocr),
-                caption="Vùng chữ phát hiện bởi CRAFT & kết quả đọc CRNN trên ảnh đã xử lý",
+                caption="1. Vùng chữ CRAFT & đọc chuỗi CRNN (EasyOCR)",
+                width="stretch",
+            )
+        with v_col2:
+            st.image(
+                bgr_to_rgb(seg_annotated),
+                caption=f"2. Tách từng ký tự bằng Xử lý ảnh Otsu + Contour ({len(seg_chars)} ký tự tách được)",
                 width="stretch",
             )
 
-        with c_res:
-            om1, om2 = st.columns(2)
-            om1.metric("Độ tin cậy OCR TB", f"{ocr_detail.avg_confidence:.2%}")
-            om2.metric("Thời gian OCR", f"{ocr_ms:.1f} ms")
+        if seg_chars:
+            st.markdown("**✂️ Dải các ký tự tách được từ trái sang phải, trên xuống dưới:**")
+            char_cols = st.columns(min(10, len(seg_chars)))
+            for idx, (bbox_c, char_img) in enumerate(seg_chars[:10]):
+                with char_cols[idx]:
+                    st.image(bgr_to_rgb(char_img), width="stretch")
+                    st.caption(f"#{idx + 1}")
 
-            if ocr_detail.final_text:
-                st.success(f"**Kết quả biển số cuối cùng:** `{ocr_detail.final_text}`")
-            else:
-                st.warning("Không đọc được ký tự hợp lệ trên ảnh đã xử lý.")
+        om1, om2, om3 = st.columns(3)
+        om1.metric("Độ tin cậy OCR TB", f"{ocr_detail.avg_confidence:.2%}")
+        om2.metric("Số cụm / ký tự", f"{len(ocr_detail.boxes)} cụm | {len(seg_chars)} contour")
+        om3.metric("Thời gian OCR", f"{ocr_ms:.1f} ms")
 
+        st.markdown("**📄 Kết quả trích xuất biển số thành Text (sẵn sàng sao chép / tải về):**")
+        if ocr_detail.final_text:
+            res_c1, res_c2 = st.columns([2.2, 1.0])
+            with res_c1:
+                st.code(ocr_detail.final_text, language=None)
+            with res_c2:
+                st.download_button(
+                    "⬇️ Tải kết quả (.txt)",
+                    data=ocr_detail.final_text,
+                    file_name="license_plate.txt",
+                    mime="text/plain",
+                    width="stretch",
+                )
+        else:
+            st.warning("Không đọc được ký tự hợp lệ trên ảnh đã xử lý.")
+
+        st.markdown(
+            f"- **OCR thô (Raw):** `{ocr_detail.raw_text or 'None'}`  |  "
+            f"**Sau chuẩn hóa:** `{ocr_detail.normalized_text or 'None'}`  |  "
+            f"**Sau hậu xử lý VN:** `{ocr_detail.final_text or 'None'}`"
+        )
+
+        if ocr_detail.postprocess_notes:
+            with st.expander("Chi tiết nhật ký hậu xử lý & hiệu chỉnh ký tự", expanded=True):
+                for note in ocr_detail.postprocess_notes:
+                    st.write(f"• {note}")
+
+        with st.expander("💡 Cách chỉnh thông số khi OCR đọc thiếu chữ số hoặc nhầm Z ↔ 2, O ↔ 0"):
             st.markdown(
-                f"- **OCR thô (Raw):** `{ocr_detail.raw_text or 'None'}`\n"
-                f"- **Sau chuẩn hóa:** `{ocr_detail.normalized_text or 'None'}`\n"
-                f"- **Sau hậu xử lý:** `{ocr_detail.final_text or 'None'}`"
+                "- **Bị đọc thiếu chữ số ở đầu/cuối biển:** tăng `Padding ngang/dọc (%)` và `Đệm viền (px)` ở Giai đoạn 2; tăng `Phóng đại (Scale)` lên `2.5×`–`3.0×`; giảm `CRAFT Low Text` xuống `0.20`–`0.25` và giảm `Min OCR Conf` xuống `0.05`.\n"
+                "- **Bị nhầm chữ và số (`Z ↔ 2`, `O ↔ 0`, `I ↔ 1`, `B ↔ 8`, `S ↔ 5`):** bật **Hiệu chỉnh nhầm lẫn theo cấu trúc biển số VN** ở cột trái Giai đoạn 3 và chọn đúng khuôn dạng biển (`Ô tô 1 chữ cái` hoặc `Xe máy 2 chữ cái`); đồng thời thử tắt phân ngưỡng nhị phân gắt hoặc dùng **Unsharp Masking + Morphology Closing** để giữ nguyên nét chéo của chữ `Z` / đường cong của số `2`."
             )
-
-            if ocr_detail.postprocess_notes:
-                with st.expander("Chi tiết nhật ký hậu xử lý", expanded=True):
-                    for note in ocr_detail.postprocess_notes:
-                        st.write(f"• {note}")
 
         if ocr_detail.boxes:
             box_rows = [
@@ -759,6 +909,23 @@ def main() -> None:
                 for idx, b in enumerate(ocr_detail.boxes)
             ]
             st.dataframe(pd.DataFrame(box_rows), width="stretch", hide_index=True)
+
+    # Populate prominent extracted text summary banner right below Step 0!
+    with top_summary_placeholder.container():
+        st.subheader("🧾 Kết quả trích xuất biển số xe thành Text")
+        t_c1, t_c2, t_c3, t_c4 = st.columns([1.8, 1.0, 1.0, 1.0])
+        with t_c1:
+            if ocr_detail.final_text:
+                st.success(f"Biển số nhận diện: **{ocr_detail.final_text}**")
+                st.code(ocr_detail.final_text, language=None)
+            else:
+                st.warning("Chưa trích xuất được chuỗi biển số — hãy tinh chỉnh thông số ở các giai đoạn bên dưới.")
+        with t_c2:
+            st.metric("Độ tin cậy YOLO", f"{sel_det.confidence:.2%}")
+        with t_c3:
+            st.metric("Độ tin cậy OCR TB", f"{ocr_detail.avg_confidence:.2%}")
+        with t_c4:
+            st.metric("Tổng thời gian", f"{yolo_ms + prep_ms + ocr_ms:.0f} ms")
 
     st.divider()
 

@@ -37,14 +37,17 @@ DIGIT_TO_LETTER = {
 }
 
 
-def apply_vn_plate_confusion_fix(text: str) -> tuple[str, list[str]]:
+def apply_vn_plate_confusion_fix(
+    text: str,
+    plate_format: str = "auto",
+) -> tuple[str, list[str]]:
     """
     Apply position-aware character confusion correction for Vietnamese license plates.
 
-    Typical VN formats:
-      - 2-digit province code (pos 0-1: digits)
-      - Series letter(s) (pos 2: letter; pos 3: letter or digit for moto/electric)
-      - Remaining registration number (digits)
+    Supported formats:
+      - 'auto': infers 1-letter car plate (len == 8) vs 2-char moto/special (len >= 9)
+      - 'car_1_letter': NN + Letter + Digits (e.g. 30A12345)
+      - 'moto_2_letter': NN + Letter + Letter + Digits (e.g. 17AE01789)
     """
     clean = re.sub(r"[^A-Z0-9]", "", text.upper())
     if len(clean) < 5:
@@ -63,6 +66,20 @@ def apply_vn_plate_confusion_fix(text: str) -> tuple[str, list[str]]:
         old = chars[2]
         chars[2] = DIGIT_TO_LETTER[old]
         notes.append(f"Vị trí 3 (seri chữ): '{old}' -> '{chars[2]}'")
+
+    # Position 3 (4th char): digit on 8-char car plates (30A-12345),
+    # letter on 2-letter series (17-AE), or digit on moto letter+digit (29-B1).
+    if len(chars) > 3:
+        if plate_format == "car_1_letter" or (plate_format == "auto" and len(chars) <= 8):
+            if chars[3] in LETTER_TO_DIGIT:
+                old = chars[3]
+                chars[3] = LETTER_TO_DIGIT[old]
+                notes.append(f"Vị trí 4 (số seri đầu): '{old}' -> '{chars[3]}'")
+        elif plate_format == "moto_2_letter":
+            if chars[3] in DIGIT_TO_LETTER:
+                old = chars[3]
+                chars[3] = DIGIT_TO_LETTER[old]
+                notes.append(f"Vị trí 4 (seri chữ 2): '{old}' -> '{chars[3]}'")
 
     for idx in range(4, len(chars)):
         if chars[idx] in LETTER_TO_DIGIT:
@@ -95,6 +112,10 @@ class EasyOCRReader:
             "detail": 1,
             "paragraph": False,
             "decoder": cfg.decoder,
+            "low_text": cfg.low_text,
+            "text_threshold": cfg.text_threshold,
+            "min_size": 10,
+            "width_ths": 0.7,
         }
         if cfg.use_allowlist:
             kwargs["allowlist"] = self.ALLOWLIST
@@ -251,7 +272,9 @@ class EasyOCRReader:
 
         final_text = normalized
         if cfg.fix_vn_confusions:
-            corrected, fix_notes = apply_vn_plate_confusion_fix(normalized)
+            corrected, fix_notes = apply_vn_plate_confusion_fix(
+                normalized, plate_format=cfg.plate_format
+            )
             if corrected:
                 if cfg.normalize_output:
                     final_text = corrected

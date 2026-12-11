@@ -131,7 +131,10 @@ class ImageProcessor:
         if plate.ndim not in (2, 3) or (plate.ndim == 3 and plate.shape[2] != 3):
             raise ValueError("Plate must be grayscale or BGR")
 
-        cfg = config or PreprocessConfig()
+        if config is None:
+            cfg = PreprocessConfig(border_margin=0)
+        else:
+            cfg = config
         steps: list[PreprocessStep] = []
 
         if not cfg.enabled:
@@ -217,11 +220,32 @@ class ImageProcessor:
                 )
             )
 
+        if cfg.morphology_method != "none":
+            current, morph_desc = self._apply_morphology(current, cfg)
+            steps.append(
+                PreprocessStep(
+                    key="morphology",
+                    title="7. Phép toán hình thái học",
+                    description=morph_desc,
+                    image=current.copy(),
+                    metrics=compute_image_metrics(current),
+                )
+            )
+
         current, resize_desc = self._apply_resize(current, cfg)
+        if cfg.border_margin > 0:
+            m = int(cfg.border_margin)
+            border_val = 255 if current.ndim == 2 else (255, 255, 255)
+            # Replicate edge pixels to avoid cutting off border digits for CRAFT.
+            current = cv2.copyMakeBorder(
+                current, m, m, m, m, cv2.BORDER_REPLICATE, value=border_val
+            )
+            resize_desc += f" + đệm viền an toàn {m} px."
+
         steps.append(
             PreprocessStep(
                 key="resize",
-                title="7. Phóng đại & Nội suy",
+                title="8. Phóng đại & Đệm viền",
                 description=resize_desc,
                 image=current.copy(),
                 metrics=compute_image_metrics(current),
@@ -374,6 +398,26 @@ class ImageProcessor:
             )
 
         return image.copy(), "Không phân ngưỡng.", None
+
+    def _apply_morphology(
+        self, image: np.ndarray, cfg: PreprocessConfig
+    ) -> tuple[np.ndarray, str]:
+        k = max(2, int(cfg.morphology_kernel))
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
+        method = cfg.morphology_method
+        if method == "open":
+            out = cv2.morphologyEx(image, cv2.MORPH_OPEN, kernel)
+            return out, f"Morphological Opening ({k}×{k}) xóa nhiễu hạt nhỏ."
+        if method == "close":
+            out = cv2.morphologyEx(image, cv2.MORPH_CLOSE, kernel)
+            return out, f"Morphological Closing ({k}×{k}) nối liền nét chữ bị đứt."
+        if method == "dilate":
+            out = cv2.dilate(image, kernel, iterations=1)
+            return out, f"Dilation ({k}×{k}) làm dày/nổi vùng sáng."
+        if method == "erode":
+            out = cv2.erode(image, kernel, iterations=1)
+            return out, f"Erosion ({k}×{k}) làm mảnh nét chữ đen."
+        return image.copy(), "Không dùng phép hình thái học."
 
     def _apply_resize(
         self, image: np.ndarray, cfg: PreprocessConfig
