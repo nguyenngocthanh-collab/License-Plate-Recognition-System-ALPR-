@@ -1,17 +1,14 @@
-import inspect
 import re
-from pathlib import Path
 from typing import Any
 
-import easyocr
+import cv2
 import numpy as np
-import torch
+from fast_plate_ocr import LicensePlateRecognizer
 
-from src.models.schemas import OCRBoxResult, OCRConfig, OCRDetail
+from src.models.schemas import OCRConfig, OCRDetail
 
 
-DEFAULT_EASYOCR_DIR = Path(__file__).resolve().parents[2] / "models" / "easyocr"
-
+DEFAULT_OCR_MODEL = "cct-s-v2-global-model"
 
 LETTER_TO_DIGIT = {
     "O": "0",
@@ -45,12 +42,12 @@ def apply_vn_plate_confusion_fix(
     Apply position-aware character confusion correction for Vietnamese license plates.
 
     Supported formats:
-      - 'auto': infers 1-letter car plate (len == 8) vs 2-char moto/special (len >= 9)
+      - 'auto': infers 1-letter car plate (len <= 8) vs 9-char plate (pos 3 can be digit or letter)
       - 'car_1_letter': NN + Letter + Digits (e.g. 30A12345)
       - 'moto_2_letter': NN + Letter + Letter + Digits (e.g. 17AE01789)
     """
     clean = re.sub(r"[^A-Z0-9]", "", text.upper())
-    if len(clean) < 5:
+    if len(clean) < 7:
         return clean, []
 
     chars = list(clean)
@@ -67,19 +64,19 @@ def apply_vn_plate_confusion_fix(
         chars[2] = DIGIT_TO_LETTER[old]
         notes.append(f"Vị trí 3 (seri chữ): '{old}' -> '{chars[2]}'")
 
-    # Position 3 (4th char): digit on 8-char car plates (30A-12345),
-    # letter on 2-letter series (17-AE), or digit on moto letter+digit (29-B1).
-    if len(chars) > 3:
-        if plate_format == "car_1_letter" or (plate_format == "auto" and len(chars) <= 8):
-            if chars[3] in LETTER_TO_DIGIT:
-                old = chars[3]
-                chars[3] = LETTER_TO_DIGIT[old]
-                notes.append(f"Vị trí 4 (số seri đầu): '{old}' -> '{chars[3]}'")
-        elif plate_format == "moto_2_letter":
-            if chars[3] in DIGIT_TO_LETTER:
-                old = chars[3]
-                chars[3] = DIGIT_TO_LETTER[old]
-                notes.append(f"Vị trí 4 (seri chữ 2): '{old}' -> '{chars[3]}'")
+    # Position 3 (4th char): digit on 7-8 char car plates (30A5204, 30A12345),
+    # letter on explicit 2-letter series (17AE01789), untouched in auto when len >= 9
+    # because both moto letter+digit (37M107918) and 2-letter (17AE01789) are valid.
+    if plate_format == "car_1_letter" or (plate_format == "auto" and len(chars) <= 8):
+        if chars[3] in LETTER_TO_DIGIT:
+            old = chars[3]
+            chars[3] = LETTER_TO_DIGIT[old]
+            notes.append(f"Vị trí 4 (số seri đầu): '{old}' -> '{chars[3]}'")
+    elif plate_format == "moto_2_letter":
+        if chars[3] in DIGIT_TO_LETTER:
+            old = chars[3]
+            chars[3] = DIGIT_TO_LETTER[old]
+            notes.append(f"Vị trí 4 (seri chữ 2): '{old}' -> '{chars[3]}'")
 
     for idx in range(4, len(chars)):
         if chars[idx] in LETTER_TO_DIGIT:
@@ -90,52 +87,29 @@ def apply_vn_plate_confusion_fix(
     return "".join(chars), notes
 
 
-class EasyOCRReader:
-    """Read and normalize license plate characters using EasyOCR."""
+class PlateOCRReader:
+    """Read license plate text using fast-plate-ocr (CCT-S v2 ONNX)."""
 
-    ALLOWLIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    def __init__(
+        self,
+        recognizer: Any | None = None,
+        model_name: str = DEFAULT_OCR_MODEL,
+        device: str = "auto",
+    ) -> None:
+        self.model_name = model_name
+        self.recognizer = (
+            recognizer
+            if recognizer is not None
+            else LicensePlateRecognizer(model_name, device=device)
+        )
 
-    def __init__(self, reader: Any | None = None) -> None:
-        if reader is not None:
-            self.reader = reader
-        else:
-            DEFAULT_EASYOCR_DIR.mkdir(parents=True, exist_ok=True)
-            self.reader = easyocr.Reader(
-                ["en"],
-                gpu=torch.cuda.is_available(),
-                model_storage_directory=str(DEFAULT_EASYOCR_DIR),
-                user_network_directory=str(DEFAULT_EASYOCR_DIR),
-            )
-
-    def _call_readtext(self, image: np.ndarray, cfg: OCRConfig) -> list[Any]:
-        kwargs: dict[str, Any] = {
-            "detail": 1,
-            "paragraph": False,
-            "decoder": cfg.decoder,
-            "low_text": cfg.low_text,
-            "text_threshold": cfg.text_threshold,
-            "min_size": 10,
-            "width_ths": 0.7,
-        }
-        if cfg.use_allowlist:
-            kwargs["allowlist"] = self.ALLOWLIST
-
-        try:
-            sig = inspect.signature(self.reader.readtext)
-            params = sig.parameters
-            accepts_var_kw = any(
-                p.kind == inspect.Parameter.VAR_KEYWORD
-                for p in params.values()
-            )
-            if accepts_var_kw:
-                return list(self.reader.readtext(image, **kwargs))
-
-            supported_kwargs = {
-                k: v for k, v in kwargs.items() if k in params
-            }
-            return list(self.reader.readtext(image, **supported_kwargs))
-        except (TypeError, ValueError):
-            return list(self.reader.readtext(image))
+    def _prepare_image(self, image: np.ndarray) -> np.ndarray:
+        """Ensure image matches the ONNX model's expected RGB 3-channel uint8 format."""
+        if image.ndim == 2:
+            return np.ascontiguousarray(cv2.cvtColor(image, cv2.COLOR_GRAY2RGB))
+        if image.ndim == 3 and image.shape[2] == 3:
+            return np.ascontiguousarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        raise ValueError("Image must be grayscale or 3-channel BGR")
 
     def read(
         self,
@@ -143,130 +117,100 @@ class EasyOCRReader:
         config: OCRConfig | None = None,
     ) -> str | None:
         """Return final normalized license plate text or None."""
-        detail = self.read_detailed(image, config=config)
-        return detail.final_text
+        return self.read_detailed(image, config=config).final_text
 
     def read_detailed(
         self,
         image: np.ndarray,
         config: OCRConfig | None = None,
     ) -> OCRDetail:
-        """Run OCR and return per-region boxes, confidences, and post-processing trace."""
+        """Run single-pass plate OCR and return text, per-char confidences, and post-processing notes."""
         if not isinstance(image, np.ndarray):
             raise TypeError("Image must be a NumPy array")
-
         if image.size == 0:
             raise ValueError("Image must not be empty")
-
-        if image.ndim not in (2, 3):
-            raise ValueError("Image must be grayscale or color")
+        if image.ndim not in (2, 3) or (image.ndim == 3 and image.shape[2] != 3):
+            raise ValueError("Image must be grayscale or 3-channel BGR")
 
         cfg = config or OCRConfig()
-        results = self._call_readtext(image, cfg)
+        rgb_image = self._prepare_image(image)
+        predictions = list(self.recognizer.run(rgb_image, return_confidence=True))
 
-        if not results:
+        if not predictions:
             return OCRDetail(
                 raw_text=None,
                 normalized_text=None,
                 final_text=None,
                 avg_confidence=0.0,
-                boxes=[],
-                postprocess_notes=["EasyOCR không phát hiện vùng văn bản nào."],
+                char_confidences=[],
+                postprocess_notes=["Không phát hiện ký tự trên biển số."],
             )
 
-        items = []
-        notes: list[str] = []
+        pred = predictions[0]
+        raw_plate = str(getattr(pred, "plate", "")).strip()
+        raw_probs = getattr(pred, "char_probs", None)
+        region = getattr(pred, "region", None)
+        region_prob = getattr(pred, "region_prob", None)
 
-        for box, text, confidence in results:
-            conf_val = float(confidence)
-            if conf_val < cfg.min_confidence:
-                notes.append(
-                    f"Loại '{text}' do độ tin cậy {conf_val:.2f} < ngưỡng {cfg.min_confidence:.2f}."
-                )
-                continue
+        pad_char = getattr(getattr(self.recognizer, "config", None), "pad_char", "_")
+        raw_clean = raw_plate.replace(pad_char, "").strip()
 
-            points = np.asarray(box, dtype=float)
-            center_x = float(points[:, 0].mean())
-            center_y = float(points[:, 1].mean())
-            height = float(points[:, 1].max() - points[:, 1].min())
-            pts_tuple = tuple((int(round(p[0])), int(round(p[1]))) for p in points)
-
-            items.append({
-                "text": str(text),
-                "confidence": conf_val,
-                "x": center_x,
-                "y": center_y,
-                "height": height,
-                "points": pts_tuple,
-            })
-
-        if not items:
+        if not raw_clean:
             return OCRDetail(
                 raw_text=None,
                 normalized_text=None,
                 final_text=None,
                 avg_confidence=0.0,
-                boxes=[],
-                postprocess_notes=notes or ["Không có ký tự nào đạt ngưỡng tin cậy."],
+                char_confidences=[],
+                postprocess_notes=["Kết quả OCR rỗng."],
             )
 
-        # Cluster text regions into rows from top to bottom.
-        items.sort(key=lambda item: item["y"])
-        average_height = max(1.0, float(np.median([item["height"] for item in items])))
-
-        rows: list[dict[str, Any]] = []
-        for item in items:
-            matched_row = None
-            for row in rows:
-                if abs(item["y"] - row["center_y"]) < average_height * 0.6:
-                    matched_row = row
-                    break
-
-            if matched_row is None:
-                rows.append({"center_y": item["y"], "items": [item]})
-            else:
-                matched_row["items"].append(item)
-                matched_row["center_y"] = float(
-                    np.mean([x["y"] for x in matched_row["items"]])
-                )
-
-        rows.sort(key=lambda row: row["center_y"])
-
-        ordered_items = []
-        row_texts: list[str] = []
-        for row in rows:
-            row["items"].sort(key=lambda item: item["x"])
-            ordered_items.extend(row["items"])
-            row_texts.append("".join(item["text"] for item in row["items"]))
-
-        raw_joined = " ".join(row_texts).strip()
-        avg_conf = float(np.mean([item["confidence"] for item in ordered_items]))
-
-        ocr_boxes = [
-            OCRBoxResult(
-                bbox_points=item["points"],
-                raw_text=item["text"],
-                confidence=item["confidence"],
-                center_x=item["x"],
-                center_y=item["y"],
-            )
-            for item in ordered_items
-        ]
-
-        if cfg.normalize_output:
-            normalized = re.sub(r"[^A-Z0-9]", "", "".join(row_texts).upper())
-            notes.append("Chuẩn hóa: viết hoa toàn bộ và loại bỏ ký tự không phải chữ/số.")
+        char_confidences: list[tuple[str, float]] = []
+        if raw_probs is not None:
+            probs_list = [float(p) for p in np.asarray(raw_probs).ravel()]
+            for ch, prob in zip(raw_clean, probs_list):
+                char_confidences.append((ch, prob))
         else:
-            normalized = re.sub(r"[^A-Z0-9.\- ]", "", raw_joined.upper()).strip()
-            notes.append("Giữ định dạng: viết hoa và giữ lại dấu '-', '.', khoảng trắng.")
+            char_confidences = [(ch, 1.0) for ch in raw_clean]
 
-        if not normalized:
+        avg_conf = (
+            float(np.mean([p for _, p in char_confidences]))
+            if char_confidences
+            else 0.0
+        )
+
+        notes: list[str] = []
+        if region is not None and region_prob is not None:
+            notes.append(f"Vùng dự đoán (CCT-S v2): {region} ({float(region_prob):.1%}).")
+
+        if avg_conf < cfg.min_confidence:
+            notes.append(
+                f"Độ tin cậy TB {avg_conf:.2%} < ngưỡng {cfg.min_confidence:.2%}."
+            )
             return OCRDetail(
-                raw_text=raw_joined or None,
+                raw_text=raw_clean,
                 normalized_text=None,
                 final_text=None,
                 avg_confidence=avg_conf,
-                boxes=ocr_boxes,
+                char_confidences=char_confidences,
+                postprocess_notes=notes,
+            )
+
+        kept_chars = [ch for ch, prob in char_confidences if prob >= cfg.min_confidence]
+        filtered_text = "".join(kept_chars) if kept_chars else raw_clean
+        if len(filtered_text) < len(raw_clean):
+            notes.append(
+                f"Loại ký tự có độ tin cậy < {cfg.min_confidence:.0%}: '{raw_clean}' -> '{filtered_text}'."
+            )
+
+        normalized = re.sub(r"[^A-Z0-9]", "", filtered_text.upper())
+        if not normalized:
+            return OCRDetail(
+                raw_text=raw_clean,
+                normalized_text=None,
+                final_text=None,
+                avg_confidence=avg_conf,
+                char_confidences=char_confidences,
                 postprocess_notes=notes + ["Chuỗi rỗng sau chuẩn hóa."],
             )
 
@@ -276,20 +220,17 @@ class EasyOCRReader:
                 normalized, plate_format=cfg.plate_format
             )
             if corrected:
-                if cfg.normalize_output:
-                    final_text = corrected
-                elif corrected != re.sub(r"[^A-Z0-9]", "", normalized):
-                    final_text = corrected
+                final_text = corrected
                 if fix_notes:
                     notes.extend(fix_notes)
                 else:
                     notes.append("Kiểm tra quy tắc ký tự dễ nhầm VN: không có thay đổi.")
 
         return OCRDetail(
-            raw_text=raw_joined or None,
+            raw_text=raw_clean,
             normalized_text=normalized,
-            final_text=final_text or None,
+            final_text=final_text,
             avg_confidence=avg_conf,
-            boxes=ocr_boxes,
+            char_confidences=char_confidences,
             postprocess_notes=notes,
         )

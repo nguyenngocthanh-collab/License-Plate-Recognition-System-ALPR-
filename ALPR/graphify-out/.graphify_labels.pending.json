@@ -1,0 +1,12 @@
+{
+  "0": "app.py",
+  "1": "Detection",
+  "2": "test_plate_templates.py",
+  "3": "ImageProcessor",
+  "4": "LicensePlateDetector",
+  "5": "EasyOCRReader",
+  "6": "numpy",
+  "7": "ImageProcessor",
+  "8": "interface.py",
+  "9": "__init__.py"
+}

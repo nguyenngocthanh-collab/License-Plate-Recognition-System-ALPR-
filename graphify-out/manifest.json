@@ -1,0 +1,146 @@
+{
+  "ALPR/app.py": {
+    "mtime": 1797252878.562666,
+    "seen": 1797255384.6260731,
+    "ast_hash": "fe9a45e7d2ac6061943cb0bc1672b6ec",
+    "semantic_hash": "fe9a45e7d2ac6061943cb0bc1672b6ec"
+  },
+  "ALPR/image_processor.py": {
+    "mtime": 1797242269.1983588,
+    "seen": 1797255384.6260796,
+    "ast_hash": "f9d4f199d669170e41521027f9987013",
+    "semantic_hash": "f9d4f199d669170e41521027f9987013"
+  },
+  "ALPR/ocr_reader.py": {
+    "mtime": 1797242269.1983588,
+    "seen": 1797255384.6260827,
+    "ast_hash": "3bc8d6c7482daf5fc9c8ea0de4b46f55",
+    "semantic_hash": "3bc8d6c7482daf5fc9c8ea0de4b46f55"
+  },
+  "ALPR/src/core/detector.py": {
+    "mtime": 1797242925.7802033,
+    "seen": 1797255384.6260843,
+    "ast_hash": "35224151a8ec84af7a9dfc225ecede65",
+    "semantic_hash": "35224151a8ec84af7a9dfc225ecede65"
+  },
+  "ALPR/src/core/image_processor.py": {
+    "mtime": 1797242925.7812073,
+    "seen": 1797255384.626086,
+    "ast_hash": "d5705c8c3ebc1a2243c387fd11a82a33",
+    "semantic_hash": "d5705c8c3ebc1a2243c387fd11a82a33"
+  },
+  "ALPR/src/core/metrics.py": {
+    "mtime": 1797242925.7812073,
+    "seen": 1797255384.6260874,
+    "ast_hash": "f19105d23da956b64859cbb431fd376e",
+    "semantic_hash": "f19105d23da956b64859cbb431fd376e"
+  },
+  "ALPR/src/core/ocr.py": {
+    "mtime": 1797245292.483298,
+    "seen": 1797255384.6260889,
+    "ast_hash": "d3993afbc772b3f96013b70bc48a4a58",
+    "semantic_hash": "d3993afbc772b3f96013b70bc48a4a58"
+  },
+  "ALPR/src/core/plate_ocr.py": {
+    "mtime": 1797251496.9626946,
+    "seen": 1797255384.6260905,
+    "ast_hash": "05440c8dd0b50a90a54f1eeff2fafbc1",
+    "semantic_hash": "05440c8dd0b50a90a54f1eeff2fafbc1"
+  },
+  "ALPR/src/core/plate_templates.py": {
+    "mtime": 1797251268.6227114,
+    "seen": 1797255384.626092,
+    "ast_hash": "4ec513270f1d5855cba0d392b7d1fe1e",
+    "semantic_hash": "4ec513270f1d5855cba0d392b7d1fe1e"
+  },
+  "ALPR/src/core/rectification.py": {
+    "mtime": 1797254723.1863146,
+    "seen": 1797255384.6260939,
+    "ast_hash": "a996d11a6a36ae31ec58ef8f5180f082",
+    "semantic_hash": "a996d11a6a36ae31ec58ef8f5180f082"
+  },
+  "ALPR/src/core/visualizer.py": {
+    "mtime": 1797242925.782205,
+    "seen": 1797255384.626095,
+    "ast_hash": "68383c7afcec6788b72f3ad1d9d6de58",
+    "semantic_hash": "68383c7afcec6788b72f3ad1d9d6de58"
+  },
+  "ALPR/src/data/filter_dataset.py": {
+    "mtime": 1796032852.4590902,
+    "seen": 1797255384.6260967,
+    "ast_hash": "9a619d9adcbda1e27ac6631c1ef6a09e",
+    "semantic_hash": "9a619d9adcbda1e27ac6631c1ef6a09e"
+  },
+  "ALPR/src/models/schemas.py": {
+    "mtime": 1797245292.4812994,
+    "seen": 1797255384.6260982,
+    "ast_hash": "5b3bc87a95653e401875f60726b4d481",
+    "semantic_hash": "5b3bc87a95653e401875f60726b4d481"
+  },
+  "ALPR/src/plate_detection/__init__.py": {
+    "mtime": 1797242269.2003577,
+    "seen": 1797255384.6260998,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "ALPR/src/plate_detection/interface.py": {
+    "mtime": 1797242269.201799,
+    "seen": 1797255384.626101,
+    "ast_hash": "496c860b4479c4e0cd44fa504408cac9",
+    "semantic_hash": "496c860b4479c4e0cd44fa504408cac9"
+  },
+  "ALPR/src/services/recognition_service.py": {
+    "mtime": 1797245521.3488784,
+    "seen": 1797255384.6261022,
+    "ast_hash": "81733dc52aed4dd920c3f746899e7ae5",
+    "semantic_hash": "81733dc52aed4dd920c3f746899e7ae5"
+  },
+  "ALPR/tests/test_app.py": {
+    "mtime": 1797246170.658834,
+    "seen": 1797255384.6261039,
+    "ast_hash": "aa1cae9b70388c79bae07a422ae05aec",
+    "semantic_hash": "aa1cae9b70388c79bae07a422ae05aec"
+  },
+  "ALPR/tests/test_detector.py": {
+    "mtime": 1796032852.4610887,
+    "seen": 1797255384.626105,
+    "ast_hash": "82dacdd3e176c63418da139dda8ce5e5",
+    "semantic_hash": "82dacdd3e176c63418da139dda8ce5e5"
+  },
+  "ALPR/tests/test_image_processor.py": {
+    "mtime": 1797242925.784962,
+    "seen": 1797255384.6261067,
+    "ast_hash": "f29bd4fc9ceef6c7c582035d381be945",
+    "semantic_hash": "f29bd4fc9ceef6c7c582035d381be945"
+  },
+  "ALPR/tests/test_metrics.py": {
+    "mtime": 1797242925.785472,
+    "seen": 1797255384.6261082,
+    "ast_hash": "7795e7aec89d0d8740cff0ac555346e3",
+    "semantic_hash": "7795e7aec89d0d8740cff0ac555346e3"
+  },
+  "ALPR/tests/test_ocr.py": {
+    "mtime": 1797242925.785472,
+    "seen": 1797255384.6261096,
+    "ast_hash": "940555b9f938e82704abfe43e4b4cd5e",
+    "semantic_hash": "940555b9f938e82704abfe43e4b4cd5e"
+  },
+  "ALPR/tests/test_plate_templates.py": {
+    "mtime": 1797251555.570814,
+    "seen": 1797255384.6261113,
+    "ast_hash": "7eed56e3090066986a913fe64c6763f3",
+    "semantic_hash": "7eed56e3090066986a913fe64c6763f3"
+  },
+  "ALPR/tests/test_recognition.py": {
+    "mtime": 1797242925.7864807,
+    "seen": 1797255384.626113,
+    "ast_hash": "cd4f197bd6c053ba9c19ca711bde8b9a",
+    "semantic_hash": "cd4f197bd6c053ba9c19ca711bde8b9a"
+  },
+  "ALPR/tests/test_rectification.py": {
+    "mtime": 1797254828.3729975,
+    "seen": 1797255384.6261144,
+    "ast_hash": "c89ca9b2cb1b9a6b9a2d6c68ac9ef80b",
+    "semantic_hash": "c89ca9b2cb1b9a6b9a2d6c68ac9ef80b"
+  }
+}

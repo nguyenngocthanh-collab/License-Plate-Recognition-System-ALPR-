@@ -3,6 +3,7 @@ numpy
 opencv-python
 Pillow
 ultralytics
-easyocr
+fast-plate-ocr
+onnxruntime
 matplotlib
 pandas

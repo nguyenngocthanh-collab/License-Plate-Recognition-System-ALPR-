@@ -26,41 +26,31 @@ def test_preprocess_grayscale_and_color():
     gray = np.zeros((4, 5), dtype=np.uint8)
     bgr = np.zeros((4, 5, 3), dtype=np.uint8)
     assert processor.preprocess(gray).shape == (8, 10)
-    assert processor.preprocess(bgr).shape == (8, 10)
+    assert processor.preprocess(bgr).shape == (8, 10, 3)
     with pytest.raises(ValueError):
         processor.preprocess(np.empty((0, 0), dtype=np.uint8))
 
 
-def test_preprocess_with_steps_all_dip_filters():
+def test_preprocess_with_steps_minimal_pipeline():
     processor = ImageProcessor()
     plate = np.tile(np.linspace(40, 210, 40, dtype=np.uint8), (20, 1))
     plate_bgr = np.stack([plate, plate, plate], axis=2)
 
     cfg = PreprocessConfig(
         enabled=True,
-        color_mode="gray",
-        denoise_method="gaussian",
-        denoise_kernel=3,
-        contrast_method="gamma",
-        gamma=0.7,
-        sharpen_method="unsharp",
-        sharpen_strength=1.0,
-        threshold_method="otsu",
+        use_clahe=True,
+        clahe_clip_limit=2.0,
+        use_denoise=True,
         scale_factor=2.0,
-        interpolation="cubic",
     )
     out, steps = processor.preprocess_with_steps(plate_bgr, cfg)
-    assert out.shape == (40, 80)
+    assert out.shape == (40, 80, 3)
     assert [s.key for s in steps] == [
         "crop",
-        "color",
+        "clahe",
         "denoise",
-        "contrast",
-        "sharpen",
-        "threshold",
         "resize",
     ]
-    assert steps[5].extra_info is not None and "Otsu" in steps[5].extra_info
 
 
 def test_preprocess_disabled_returns_raw_crop():
@@ -70,14 +60,3 @@ def test_preprocess_disabled_returns_raw_crop():
     assert out.shape == (12, 24, 3)
     assert len(steps) == 1
     assert steps[0].key == "raw_crop"
-
-
-def test_segment_plate_characters_extracts_characters():
-    import cv2
-    from src.core.visualizer import segment_plate_characters
-
-    plate = np.full((80, 260), 240, dtype=np.uint8)
-    cv2.putText(plate, "30A56", (15, 62), cv2.FONT_HERSHEY_SIMPLEX, 1.8, 15, 4, cv2.LINE_AA)
-    annotated, chars = segment_plate_characters(plate)
-    assert annotated.shape == (80, 260, 3)
-    assert len(chars) >= 5

@@ -6,7 +6,8 @@ import numpy as np
 
 from src.core.detector import LicensePlateDetector
 from src.core.image_processor import ImageProcessor
-from src.core.ocr import EasyOCRReader
+from src.core.ocr import PlateOCRReader
+from src.core.rectification import RectificationConfig, RectificationResult, rectify_plate
 from src.models.schemas import (
     Detection,
     DetectorConfig,
@@ -20,19 +21,19 @@ from src.models.schemas import (
 
 
 class RecognitionService:
-    """Coordinate YOLO detection, image preprocessing, and EasyOCR recognition."""
+    """Coordinate YOLO detection, plate rectification, preprocessing, and Fast Plate OCR."""
 
     def __init__(
         self,
         detector: Any | None = None,
         image_processor: ImageProcessor | None = None,
-        ocr_reader: EasyOCRReader | None = None,
+        ocr_reader: PlateOCRReader | None = None,
     ) -> None:
         self.detector = detector if detector is not None else LicensePlateDetector()
         self.image_processor = (
             image_processor if image_processor is not None else ImageProcessor()
         )
-        self.ocr_reader = ocr_reader if ocr_reader is not None else EasyOCRReader()
+        self.ocr_reader = ocr_reader if ocr_reader is not None else PlateOCRReader()
 
     def detect_plates(
         self, image: np.ndarray, config: DetectorConfig | None = None
@@ -60,7 +61,7 @@ class RecognitionService:
             return list(detect_fn(image))
 
     def recognize(self, image: np.ndarray) -> list[RecognitionResult]:
-        """Run default recognition pipeline and return RecognitionResult per detection."""
+        """Run default recognition pipeline (YOLO -> Rectify/Crop -> Preprocess -> OCR)."""
         detections = self.detect_plates(image)
         if not detections:
             return []
@@ -68,7 +69,12 @@ class RecognitionService:
         results: list[RecognitionResult] = []
         for detection in detections:
             try:
-                plate = self.image_processor.crop_plate(image, detection)
+                rect = rectify_plate(image, detection.bbox)
+                plate = (
+                    rect.rectified_image
+                    if rect.success and rect.rectified_image is not None
+                    else self.image_processor.crop_plate(image, detection)
+                )
                 if plate is None or plate.size == 0:
                     results.append(
                         RecognitionResult(
@@ -99,23 +105,32 @@ class RecognitionService:
         detector_config: DetectorConfig | None = None,
         preprocess_config: PreprocessConfig | None = None,
         ocr_config: OCRConfig | None = None,
+        rectification_config: RectificationConfig | None = None,
+        use_rectification: bool = True,
+        detections: list[Detection] | None = None,
     ) -> PipelineTrace:
-        """Run full configurable ALPR pipeline and capture step-by-step trace."""
+        """Run full ALPR pipeline and capture step-by-step trace."""
         t_start = time.perf_counter()
 
         det_cfg = detector_config or DetectorConfig()
         prep_cfg = preprocess_config or PreprocessConfig()
         ocr_cfg = ocr_config or OCRConfig()
+        rect_cfg = rectification_config or RectificationConfig()
 
         t_yolo_start = time.perf_counter()
-        detections = self.detect_plates(image, det_cfg)
+        resolved_detections = (
+            list(detections)
+            if detections is not None
+            else self.detect_plates(image, det_cfg)
+        )
         yolo_time_ms = (time.perf_counter() - t_yolo_start) * 1000.0
 
         plate_traces: list[PlatePipelineTrace] = []
         results: list[RecognitionResult] = []
 
-        for idx, detection in enumerate(detections, start=1):
+        for idx, detection in enumerate(resolved_detections, start=1):
             cropped: np.ndarray | None = None
+            rect_result: RectificationResult | None = None
             steps = []
             preprocessed: np.ndarray | None = None
             ocr_detail: OCRDetail | None = None
@@ -126,12 +141,19 @@ class RecognitionService:
 
             try:
                 t_prep_start = time.perf_counter()
-                cropped = self.image_processor.crop_plate(
-                    image,
-                    detection,
-                    padding_x=prep_cfg.padding_x,
-                    padding_y=prep_cfg.padding_y,
-                )
+                if use_rectification:
+                    rect_result = rectify_plate(image, detection.bbox, config=rect_cfg)
+                    if rect_result.success and rect_result.rectified_image is not None:
+                        cropped = rect_result.rectified_image
+
+                if cropped is None:
+                    cropped = self.image_processor.crop_plate(
+                        image,
+                        detection,
+                        padding_x=prep_cfg.padding_x,
+                        padding_y=prep_cfg.padding_y,
+                    )
+
                 if cropped is None or cropped.size == 0:
                     error_msg = "Không thể cắt vùng biển số hợp lệ."
                     prep_time_ms = (time.perf_counter() - t_prep_start) * 1000.0
@@ -168,13 +190,14 @@ class RecognitionService:
                     final_text=final_text,
                     preprocess_time_ms=prep_time_ms,
                     ocr_time_ms=ocr_time_ms,
+                    rectification=rect_result,
                     error=error_msg,
                 )
             )
 
         total_time_ms = (time.perf_counter() - t_start) * 1000.0
         return PipelineTrace(
-            detections=detections,
+            detections=resolved_detections,
             yolo_time_ms=yolo_time_ms,
             total_time_ms=total_time_ms,
             plate_traces=plate_traces,

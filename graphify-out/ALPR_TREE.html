@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ALPR — graphify tree viewer</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f9f9f9;
+      color: #333;
+    }
+    h1 {
+      margin: 20px 0 0 24px;
+      font-size: 2.2rem;
+      font-weight: bold;
+      color: #1e3a56;
+    }
+    .controls {
+      margin: 20px 0 15px 24px;
+    }
+    button {
+      margin-right: 10px;
+      padding: 8px 18px;
+      background: #007bff;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s ease-in-out;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    button:active {
+      background: #004085;
+    }
+    #tree-container {
+      width: calc(100vw - 48px); /* Adjust for body margin/padding */
+      height: 85vh;
+      overflow: auto;
+      border-radius: 8px;
+      background: #fff;
+      margin-left: 24px;
+      margin-right: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      border: 1px solid #ddd;
+    }
+    svg {
+      background: #fff;
+      border-radius: 8px;
+      display: block; /* Important for D3 */
+    }
+    .node circle {
+      stroke-width: 2.5px;
+    }
+    .node text { /* Base style for the <text> container */
+      font: 13px 'Segoe UI', sans-serif;
+      paint-order: stroke fill; /* Ensures text is readable over lines */
+      stroke: #fff; /* White halo */
+      stroke-width: 3px; /* Halo thickness */
+      stroke-linejoin: round;
+      stroke-opacity: 0.85; /* Halo opacity */
+    }
+    .link {
+      fill: none;
+      stroke-opacity: 0.7;
+      stroke-width: 2px;
+    }
+  </style>
+</head>
+<body>
+  <h1>ALPR — Knowledge Graph</h1>
+  <div class="controls">
+    <button onclick="expandAll()">Expand All</button>
+    <button onclick="collapseAll()">Collapse All</button>
+    <button onclick="resetView()">Reset View</button>
+  </div>
+  <div id="tree-container">
+    <svg id="tree-svg" width="6000" height="8000"></svg>
+  </div>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script>
+    const initialJsonData = {"name":"ALPR","total_count":208,"children":[{"name":"ALPR","total_count":208,"children":[{"name":"app.py","total_count":11,"children":[{"name":"_apply_preset_to_state()","total_count":1,"children":[]},{"name":"_init_session_defaults()","total_count":1,"children":[]},{"name":"_load_input_image()","total_count":1,"children":[]},{"name":"_render_stage1_controls()","total_count":1,"children":[]},{"name":"_render_stage2_controls()","total_count":1,"children":[]},{"name":"_render_stage3_controls()","total_count":1,"children":[]},{"name":"_render_template_controls()","total_count":1,"children":[]},{"name":"Let the evaluator choose the plate structure and inspect region boundaries.","total_count":1,"children":[]},{"name":"Load vehicle image uploaded by the user.","total_count":1,"children":[]},{"name":"load_service()","total_count":1,"children":[]},{"name":"main()","total_count":1,"children":[]}]},{"name":"image_processor.py","total_count":5,"children":[{"name":".crop_plate()","total_count":1,"children":[]},{"name":".preprocess()","total_count":1,"children":[]},{"name":"C\u1eaft v\u00f9ng bi\u1ec3n s\u1ed1 t\u1eeb \u1ea3nh g\u1ed1c. image: \u1ea3nh \u0111\u1ea7u v\u00e0o d\u1ea1ng BGR bbox: (x1, y1, x2, y2)","total_count":1,"children":[]},{"name":"ImageProcessor","total_count":1,"children":[]},{"name":"Ti\u1ec1n x\u1eed l\u00fd \u1ea3nh bi\u1ec3n s\u1ed1 tr\u01b0\u1edbc khi \u0111\u01b0a v\u00e0o OCR.","total_count":1,"children":[]}]},{"name":"ocr_reader.py","total_count":3,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":".read()","total_count":1,"children":[]},{"name":"OCRReader","total_count":1,"children":[]}]},{"name":"src","total_count":126,"children":[{"name":"core","total_count":86,"children":[{"name":"detector.py","total_count":7,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":".detect()","total_count":1,"children":[]},{"name":"Convenience singleton wrapper for plate detection.","total_count":1,"children":[]},{"name":"Detect vehicle license plate bounding boxes using Ultralytics YOLO.","total_count":1,"children":[]},{"name":"detect_plates()","total_count":1,"children":[]},{"name":"LicensePlateDetector","total_count":1,"children":[]},{"name":"Run YOLO inference on a BGR NumPy image and return clipped detections.","total_count":1,"children":[]}]},{"name":"image_processor.py","total_count":18,"children":[{"name":"._apply_color_conversion()","total_count":1,"children":[]},{"name":"._apply_contrast()","total_count":1,"children":[]},{"name":"._apply_denoise()","total_count":1,"children":[]},{"name":"._apply_morphology()","total_count":1,"children":[]},{"name":"._apply_resize()","total_count":1,"children":[]},{"name":"._apply_sharpen()","total_count":1,"children":[]},{"name":"._apply_threshold()","total_count":1,"children":[]},{"name":".crop_plate()","total_count":1,"children":[]},{"name":".preprocess()","total_count":1,"children":[]},{"name":".preprocess_with_steps()","total_count":1,"children":[]},{"name":"_ensure_odd()","total_count":1,"children":[]},{"name":"_to_gray()","total_count":1,"children":[]},{"name":"Compute basic digital image processing quality metrics.","total_count":1,"children":[]},{"name":"compute_image_metrics()","total_count":1,"children":[]},{"name":"Crop and apply configurable digital image processing to license plates.","total_count":1,"children":[]},{"name":"Enhance plate image before OCR and return final NumPy array.","total_count":1,"children":[]},{"name":"ImageProcessor","total_count":1,"children":[]},{"name":"Run configurable DIP pipeline and return final image + per-step snapshots.","total_count":1,"children":[]}]},{"name":"metrics.py","total_count":8,"children":[{"name":"character_accuracy()","total_count":1,"children":[]},{"name":"Check exact sequence match after standard alphanumeric normalization.","total_count":1,"children":[]},{"name":"Compute character-level accuracy percentage (0-100%) using normalized strings.","total_count":1,"children":[]},{"name":"Compute Levenshtein edit distance D(i, j) per Report Section 2.7.2.","total_count":1,"children":[]},{"name":"is_sequence_match()","total_count":1,"children":[]},{"name":"levenshtein_distance()","total_count":1,"children":[]},{"name":"Normalize license plate text to uppercase alphanumeric characters.","total_count":1,"children":[]},{"name":"normalize_plate_text()","total_count":1,"children":[]}]},{"name":"ocr.py","total_count":10,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":"._call_readtext()","total_count":1,"children":[]},{"name":".read()","total_count":1,"children":[]},{"name":".read_detailed()","total_count":1,"children":[]},{"name":"Apply position-aware character confusion correction for Vietnamese license\u2026","total_count":1,"children":[]},{"name":"apply_vn_plate_confusion_fix()","total_count":1,"children":[]},{"name":"EasyOCRReader","total_count":1,"children":[]},{"name":"Read and normalize license plate characters using EasyOCR.","total_count":1,"children":[]},{"name":"Return final normalized license plate text or None.","total_count":1,"children":[]},{"name":"Run OCR and return per-region boxes, confidences, and post-processing trace.","total_count":1,"children":[]}]},{"name":"plate_ocr.py","total_count":17,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":"._recognize()","total_count":1,"children":[]},{"name":".run()","total_count":1,"children":[]},{"name":"Border inspection, region extraction, separator detection and template OCR.","total_count":1,"children":[]},{"name":"BorderInspection","total_count":1,"children":[]},{"name":"detect_separators()","total_count":1,"children":[]},{"name":"edge_thickness()","total_count":1,"children":[]},{"name":"extract_regions()","total_count":1,"children":[]},{"name":"Find dark continuous lines at each edge; crop only confident borders.","total_count":1,"children":[]},{"name":"inspect_border()","total_count":1,"children":[]},{"name":"PlateTemplateOCR","total_count":1,"children":[]},{"name":"PlateTemplateOCRResult","total_count":1,"children":[]},{"name":"Region-specific EasyOCR calls constrained by the selected plate template.","total_count":1,"children":[]},{"name":"RegionOCR","total_count":1,"children":[]},{"name":"Return geometric dash/dot components independently from OCR characters.","total_count":1,"children":[]},{"name":"segment_single_row_regions()","total_count":1,"children":[]},{"name":"Use tall connected components to place the configured reading groups.","total_count":1,"children":[]}]},{"name":"plate_templates.py","total_count":6,"children":[{"name":"_regions()","total_count":1,"children":[]},{"name":"Build a configured template while keeping layout and border independent.","total_count":1,"children":[]},{"name":"Extensible physical layout and OCR region definitions for plate images.","total_count":1,"children":[]},{"name":"get_template()","total_count":1,"children":[]},{"name":"PlateTemplate","total_count":1,"children":[]},{"name":"RegionDefinition","total_count":1,"children":[]}]},{"name":"rectification.py","total_count":10,"children":[{"name":"_candidate_quality()","total_count":1,"children":[]},{"name":"_find_quadrilaterals()","total_count":1,"children":[]},{"name":"_gray()","total_count":1,"children":[]},{"name":"_order_corners()","total_count":1,"children":[]},{"name":"Detect plate corners in a padded YOLO box and warp the original crop.","total_count":1,"children":[]},{"name":"Order a convex quadrilateral TL, TR, BR, BL without duplicating corners.","total_count":1,"children":[]},{"name":"Perspective rectification of a detected license plate crop.","total_count":1,"children":[]},{"name":"RectificationConfig","total_count":1,"children":[]},{"name":"RectificationResult","total_count":1,"children":[]},{"name":"rectify_plate()","total_count":1,"children":[]}]},{"name":"visualizer.py","total_count":10,"children":[{"name":"bgr_to_rgb()","total_count":1,"children":[]},{"name":"Build a compact Matplotlib figure comparing grayscale intensity histograms.","total_count":1,"children":[]},{"name":"build_histogram_figure()","total_count":1,"children":[]},{"name":"Convert BGR or grayscale image to RGB for Streamlit display.","total_count":1,"children":[]},{"name":"Draw EasyOCR CRAFT text region boxes and labels on the processed plate image.","total_count":1,"children":[]},{"name":"Draw YOLO bounding boxes and confidence badges on the vehicle image.","total_count":1,"children":[]},{"name":"draw_ocr_boxes()","total_count":1,"children":[]},{"name":"draw_yolo_detections()","total_count":1,"children":[]},{"name":"Segment individual character candidates using classic DIP (Otsu + Contours).\u2026","total_count":1,"children":[]},{"name":"segment_plate_characters()","total_count":1,"children":[]}]}]},{"name":"data","total_count":1,"children":[{"name":"filter_dataset.py","total_count":1,"children":[]}]},{"name":"models","total_count":23,"children":[{"name":"schemas.py","total_count":23,"children":[{"name":".__post_init__()","total_count":1,"children":[]},{"name":"A detected license plate bounding box and model confidence.","total_count":1,"children":[]},{"name":"Complete ALPR pipeline trace across detection, preprocessing, and OCR.","total_count":1,"children":[]},{"name":"Configurable digital image processing pipeline parameters.","total_count":1,"children":[]},{"name":"Configurable parameters for EasyOCR reading and post-processing.","total_count":1,"children":[]},{"name":"Configurable parameters for YOLO license plate detection.","total_count":1,"children":[]},{"name":"Detailed OCR output including raw detections and post-processing steps.","total_count":1,"children":[]},{"name":"Detection","total_count":1,"children":[]},{"name":"DetectorConfig","total_count":1,"children":[]},{"name":"Full step-by-step execution trace for a single detected plate.","total_count":1,"children":[]},{"name":"ImageMetrics","total_count":1,"children":[]},{"name":"OCR result associated with one detected license plate.","total_count":1,"children":[]},{"name":"OCRBoxResult","total_count":1,"children":[]},{"name":"OCRConfig","total_count":1,"children":[]},{"name":"OCRDetail","total_count":1,"children":[]},{"name":"PipelineTrace","total_count":1,"children":[]},{"name":"PlatePipelineTrace","total_count":1,"children":[]},{"name":"PreprocessConfig","total_count":1,"children":[]},{"name":"PreprocessStep","total_count":1,"children":[]},{"name":"Quantitative image quality metrics for evaluating preprocessing effects.","total_count":1,"children":[]},{"name":"RecognitionResult","total_count":1,"children":[]},{"name":"Single text region detected by EasyOCR (CRAFT + CRNN).","total_count":1,"children":[]},{"name":"Snapshot of a single image processing stage with its metrics.","total_count":1,"children":[]}]}]},{"name":"plate_detection","total_count":5,"children":[{"name":"interface.py","total_count":4,"children":[{"name":"Detect license plates in an image. Args: image: Original image in BGR format\u2026","total_count":1,"children":[]},{"name":"detect_plates()","total_count":1,"children":[]},{"name":"Detection","total_count":1,"children":[]},{"name":"Image","total_count":1,"children":[]}]},{"name":"__init__.py","total_count":1,"children":[]}]},{"name":"services","total_count":11,"children":[{"name":"recognition_service.py","total_count":11,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":".detect_plates()","total_count":1,"children":[]},{"name":".recognize()","total_count":1,"children":[]},{"name":".recognize_detailed()","total_count":1,"children":[]},{"name":".run_ocr_baseline()","total_count":1,"children":[]},{"name":"Coordinate YOLO detection, image preprocessing, and EasyOCR recognition.","total_count":1,"children":[]},{"name":"RecognitionService","total_count":1,"children":[]},{"name":"Run default recognition pipeline and return RecognitionResult per detection.","total_count":1,"children":[]},{"name":"Run full configurable ALPR pipeline and capture step-by-step trace.","total_count":1,"children":[]},{"name":"Run OCR directly on raw cropped plate (no preprocessing) for A/B comparison.","total_count":1,"children":[]},{"name":"Run stage-1 plate detection with optional detector configuration.","total_count":1,"children":[]}]}]}]},{"name":"tests","total_count":63,"children":[{"name":"test_app.py","total_count":3,"children":[{"name":"test_application_imports_and_has_streamlit_entry_point()","total_count":1,"children":[]},{"name":"test_rectification_runs_after_detection_selection()","total_count":1,"children":[]},{"name":"test_rectified_plate_is_the_shared_downstream_source()","total_count":1,"children":[]}]},{"name":"test_detector.py","total_count":10,"children":[{"name":"__getitem__()","total_count":1,"children":[]},{"name":"__init__()","total_count":1,"children":[]},{"name":"cpu()","total_count":1,"children":[]},{"name":"detach()","total_count":1,"children":[]},{"name":"item()","total_count":1,"children":[]},{"name":"predict()","total_count":1,"children":[]},{"name":"test_detection_rejects_invalid_coordinates()","total_count":1,"children":[]},{"name":"test_detector_rejects_bad_images()","total_count":1,"children":[]},{"name":"test_detector_returns_detection_objects_and_clips_boxes()","total_count":1,"children":[]},{"name":"tolist()","total_count":1,"children":[]}]},{"name":"test_image_processor.py","total_count":6,"children":[{"name":"test_crop_accepts_shared_detection()","total_count":1,"children":[]},{"name":"test_crop_clips_bounds_and_preserves_original()","total_count":1,"children":[]},{"name":"test_preprocess_disabled_returns_raw_crop()","total_count":1,"children":[]},{"name":"test_preprocess_grayscale_and_color()","total_count":1,"children":[]},{"name":"test_preprocess_with_steps_all_dip_filters()","total_count":1,"children":[]},{"name":"test_segment_plate_characters_extracts_characters()","total_count":1,"children":[]}]},{"name":"test_metrics.py","total_count":2,"children":[{"name":"test_levenshtein_distance_and_accuracy()","total_count":1,"children":[]},{"name":"test_normalize_plate_text()","total_count":1,"children":[]}]},{"name":"test_ocr.py","total_count":8,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":".readtext()","total_count":1,"children":[]},{"name":"Reader","total_count":1,"children":[]},{"name":"test_ocr_detailed_keeps_format_and_fixes_vn_confusions()","total_count":1,"children":[]},{"name":"test_ocr_fixes_z_and_2_by_position()","total_count":1,"children":[]},{"name":"test_ocr_normalizes_and_orders_text()","total_count":1,"children":[]},{"name":"test_ocr_rejects_empty_image()","total_count":1,"children":[]},{"name":"test_ocr_returns_none_for_empty_or_non_alphanumeric_result()","total_count":1,"children":[]}]},{"name":"test_plate_templates.py","total_count":10,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":".readtext()","total_count":1,"children":[]},{"name":"AllowlistReader","total_count":1,"children":[]},{"name":"test_border_detection_crops_confident_dark_frame_and_respects_no_border()","total_count":1,"children":[]},{"name":"test_border_detection_leaves_uniform_edges_untouched()","total_count":1,"children":[]},{"name":"test_initial_templates_cover_layout_and_separator_combinations()","total_count":1,"children":[]},{"name":"test_region_extraction_respects_template_reading_order()","total_count":1,"children":[]},{"name":"test_separator_detector_finds_dash_only_in_template_separator_region()","total_count":1,"children":[]},{"name":"test_single_row_regions_follow_component_order_before_ocr()","total_count":1,"children":[]},{"name":"test_template_ocr_uses_region_specific_allowlists_and_preserves_raw_output()","total_count":1,"children":[]}]},{"name":"test_recognition.py","total_count":14,"children":[{"name":".__init__()","total_count":1,"children":[]},{"name":".__init__()","total_count":1,"children":[]},{"name":".crop_plate()","total_count":1,"children":[]},{"name":".detect()","total_count":1,"children":[]},{"name":".preprocess()","total_count":1,"children":[]},{"name":".preprocess_with_steps()","total_count":1,"children":[]},{"name":".read()","total_count":1,"children":[]},{"name":".read_detailed()","total_count":1,"children":[]},{"name":"Detector","total_count":1,"children":[]},{"name":"OCR","total_count":1,"children":[]},{"name":"Processor","total_count":1,"children":[]},{"name":"test_service_detailed_trace_and_baseline()","total_count":1,"children":[]},{"name":"test_service_handles_no_detections_and_ocr_failure()","total_count":1,"children":[]},{"name":"test_service_runs_all_stages_for_every_detection()","total_count":1,"children":[]}]},{"name":"test_rectification.py","total_count":10,"children":[{"name":"make_plate()","total_count":1,"children":[]},{"name":"test_broken_plate_border_can_be_reconnected_for_geometry()","total_count":1,"children":[]},{"name":"test_low_contrast_plate_still_returns_original_color_warp()","total_count":1,"children":[]},{"name":"test_padding_preserves_absolute_corner_coordinate_relationship()","total_count":1,"children":[]},{"name":"test_prefers_inset_plate_boundary_over_contrasting_crop_frame()","total_count":1,"children":[]},{"name":"test_rectifies_frontal_plate_and_keeps_original_crop_pixels()","total_count":1,"children":[]},{"name":"test_rectifies_in_plane_rotation()","total_count":1,"children":[]},{"name":"test_rectifies_several_perspective_slants_without_fixed_corner_order()","total_count":1,"children":[]},{"name":"test_rectifies_synthetic_perspective_and_maps_corners_to_input_image()","total_count":1,"children":[]},{"name":"test_rejects_missing_or_implausible_quadrilateral()","total_count":1,"children":[]}]}]}]}]};
+
+    function transformData(jsonData) {
+        // Helper function to recursively build the children structure
+        function processNode(node, parentL1StageName) {
+            let displayName = node.name;
+            // Append total_count if it exists and is not already in the name
+            if (node.total_count !== undefined) {
+                if (!/\(Total Count: \d+\)$/.test(displayName)) {
+                    displayName += ` (Total Count: ${node.total_count})`;
+                }
+            }
+
+            const newNode = { name: displayName };
+
+            if (parentL1StageName === "Root") {
+                 newNode.originalStageName = node.name;
+            } else {
+                newNode.originalStageName = parentL1StageName;
+            }
+
+            if (node.children && node.children.length > 0) {
+                const stageNameToPass = (parentL1StageName === "Root") ? node.name : parentL1StageName;
+                newNode.children = node.children.map(child => processNode(child, stageNameToPass));
+            }
+
+            return newNode;
+        }
+
+        let rootDisplayName = jsonData.name;
+        if (jsonData.total_count !== undefined && !/\(Total Count: \d+\)$/.test(rootDisplayName)) {
+            rootDisplayName += ` (Total Count: ${jsonData.total_count})`;
+        }
+
+        return {
+            name: rootDisplayName,
+            originalStageName: "Root",
+            children: (jsonData.children || []).map(child => processNode(child, "Root"))
+        };
+    }
+
+    const treeData = transformData(initialJsonData);
+
+    // Auto-populated phaseColors: every depth-1 child of the root gets
+    // a stable colour from a bigger palette so all top-level dirs are
+    // distinguishable.
+    const PALETTE = [
+      ["#3498DB","#2980B9","#AED6F1"], ["#2ECC71","#27AE60","#A9DFBF"],
+      ["#E74C3C","#C0392B","#F5B7B1"], ["#9B59B6","#8E44AD","#D7BDE2"],
+      ["#F39C12","#D68910","#FAD7A0"], ["#1ABC9C","#117864","#A2D9CE"],
+      ["#34495E","#1B2631","#ABB2B9"], ["#E67E22","#BA4A00","#F5CBA7"],
+      ["#16A085","#0E6655","#A2D9CE"], ["#D35400","#A04000","#EDBB99"],
+      ["#7F8C8D","#566573","#D5DBDB"], ["#C0392B","#7B241C","#F5B7B1"],
+      ["#2E86C1","#1B4F72","#A9CCE3"], ["#28B463","#196F3D","#A9DFBF"],
+      ["#AF7AC5","#6C3483","#D2B4DE"],
+    ];
+    const phaseColors = { "Root": { fill: "#4A4A4A", stroke: "#333333", collapsedFill: "#6C757D" },
+                          "Default": { fill: "#BDC3C7", stroke: "#95A5A6", collapsedFill: "#ECF0F1" } };
+    (initialJsonData.children || []).forEach((c, i) => {
+      const pal = PALETTE[i % PALETTE.length];
+      phaseColors[c.name] = { fill: pal[0], stroke: pal[1], collapsedFill: pal[2] };
+    });
+
+    const levelSpecificPalettes = {
+      0: { fill: "#4A4A4A", stroke: "#333333", collapsedFill: "#6C757D" },
+      2: { fill: "#6ab04c", stroke: "#508a38", collapsedFill: "#a3d391" },
+      3: { fill: "#f0932b", stroke: "#d0730f", collapsedFill: "#f6c07e" },
+      4: { fill: "#be2edd", stroke: "#a01cb3", collapsedFill: "#e08bf2" },
+      5: { fill: "#00a8ff", stroke: "#007ac1", collapsedFill: "#74d2ff" },
+      6: { fill: "#e55039", stroke: "#c23620", collapsedFill: "#f09a8d" },
+      default: { fill: "#747d8c", stroke: "#57606f", collapsedFill: "#a4b0be" }
+    };
+
+    const svgElement = d3.select("#tree-svg");
+    const initialSvgWidth = +svgElement.attr("width");
+    const initialSvgHeight = +svgElement.attr("height");
+    const margin = { top: 40, right: 120, bottom: 80, left: 450 };
+    let width = initialSvgWidth - margin.left - margin.right;
+    let height = initialSvgHeight - margin.top - margin.bottom;
+    const duration = 500;
+    let nodeCounter = 0;
+    const g = svgElement.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+    const treemap = d3.tree().nodeSize([40, 0]);
+    let rootNode = d3.hierarchy(treeData, d => d.children);
+    rootNode.x0 = 0;
+    rootNode.y0 = 0;
+
+    if (rootNode.children) {
+      rootNode.children.forEach(d_child => {
+        if (d_child.children) { collapseBranch(d_child); }
+      });
+    }
+    updateTree(rootNode);
+
+    function collapseBranch(d) { if (d.children) { d._children = d.children; d._children.forEach(collapseBranch); d.children = null; } }
+    function expandBranch(d) { if (d._children) { d.children = d._children; d._children = null; } if (d.children) { d.children.forEach(expandBranch); } }
+    window.expandAll = () => { expandBranch(rootNode); updateTree(rootNode); };
+    window.collapseAll = () => { if (rootNode.children) { rootNode.children.forEach(collapseBranch); } updateTree(rootNode); };
+    window.resetView = () => { if (rootNode.children) { rootNode.children.forEach(d_child => { if (d_child.children || d_child._children) { collapseBranch(d_child); } }); } if (rootNode._children && !rootNode.children) { rootNode.children = rootNode._children; rootNode._children = null; } updateTree(rootNode); };
+
+    function updateTree(source) {
+      const treeLayoutData = treemap(rootNode);
+      let nodes = treeLayoutData.descendants();
+      let links = treeLayoutData.descendants().slice(1);
+
+      let minX = 0;
+      let maxX = 0;
+      if (nodes.length > 0) {
+        minX = d3.min(nodes, d => d.x);
+        maxX = d3.max(nodes, d => d.x);
+      }
+
+      let neededHeight = Math.max(initialSvgHeight, maxX - minX + margin.top + margin.bottom + 100);
+      svgElement.transition().duration(duration / 2).attr("height", neededHeight);
+      g.transition().duration(duration / 2).attr("transform", `translate(${margin.left},${margin.top - minX + 40})`);
+
+      nodes.forEach(d => { d.y = d.depth * 400; }); // Adjust horizontal separation if needed
+
+      const node = g.selectAll('g.node').data(nodes, d => d.id || (d.id = ++nodeCounter));
+      const nodeEnter = node.enter().append('g')
+        .attr('class', d => "node" + (d.children || d._children ? " node--internal" : " node--leaf") + (d._children ? " _children" : ""))
+        .attr('transform', d => `translate(${source.y0},${source.x0})`)
+        .on('click', (event, d) => { if (d.children) { d._children = d.children; d.children = null; } else if (d._children) { d.children = d._children; d._children = null; } updateTree(d); })
+        .style('cursor', d => (d.children || d._children) ? 'pointer' : 'default');
+
+      nodeEnter.append('circle').attr('r', 1e-6);
+
+      nodeEnter.append('text')
+        .attr('dy', '.35em')
+        .attr('x', d => d.children || d._children ? -14 : 14)
+        .attr('text-anchor', d => d.children || d._children ? 'end' : 'start')
+        .style("fill-opacity", 1e-6)
+        .call(wrapText, 380);
+
+      const nodeUpdate = nodeEnter.merge(node);
+      nodeUpdate.transition().duration(duration)
+        .attr('transform', d => `translate(${d.y},${d.x})`)
+        .attr('class', d => "node" + (d.children ? " node--internal" : " node--leaf") + (d._children ? " node--internal _children" : ""));
+
+      nodeUpdate.select('circle').attr('r', 8.5)
+        .style('fill', d => {
+            let palette;
+            if (d.depth === 0) {
+                palette = levelSpecificPalettes[0];
+            } else if (d.depth === 1) {
+                palette = phaseColors[d.data.originalStageName] || phaseColors.Default;
+            } else {
+                palette = levelSpecificPalettes[d.depth] || levelSpecificPalettes.default;
+            }
+            if (d._children) return palette.collapsedFill;
+            if (d.children) return palette.fill;
+            return "#fff";
+        })
+        .style('stroke', d => {
+            let palette;
+            if (d.depth === 0) {
+                palette = levelSpecificPalettes[0];
+            } else if (d.depth === 1) {
+                palette = phaseColors[d.data.originalStageName] || phaseColors.Default;
+            } else {
+                palette = levelSpecificPalettes[d.depth] || levelSpecificPalettes.default;
+            }
+            return palette.stroke;
+        });
+      nodeUpdate.select('text').style("fill-opacity", 1).call(wrapText, 380);
+
+      const nodeExit = node.exit().transition().duration(duration).attr('transform', d => `translate(${source.y},${source.x})`).remove();
+      nodeExit.select('circle').attr('r', 1e-6);
+      nodeExit.select('text').style('fill-opacity', 1e-6);
+
+      const link = g.selectAll('path.link').data(links, d => d.id);
+      const linkEnter = link.enter().insert('path', "g").attr('class', 'link').attr('d', d => { const o = { x: source.x0, y: source.y0 }; return diagonal(o, o); });
+
+      linkEnter.merge(link).transition().duration(duration).attr('d', d => diagonal(d, d.parent))
+        .style('stroke', d => {
+            const sourceNode = d.parent;
+            if (!sourceNode) return phaseColors.Default.stroke;
+            const l1AncestorName = sourceNode.data.originalStageName;
+            const colorPalette = phaseColors[l1AncestorName] || phaseColors.Default;
+            return colorPalette.stroke;
+        });
+      link.exit().transition().duration(duration).attr('d', d => { const o = { x: source.x, y: source.y }; return diagonal(o, o); }).remove();
+      nodes.forEach(d => { d.x0 = d.x; d.y0 = d.y; });
+    }
+
+    function diagonal(s, d) { return `M ${s.y} ${s.x} C ${(s.y + d.y) / 2} ${s.x}, ${(s.y + d.y) / 2} ${d.x}, ${d.y} ${d.x}`; }
+
+    function wrapText(textElements, maxWidth) {
+        const textPartColors = {
+            name: '#343a40',
+            count: '#0056b3'
+        };
+        const countRegex = /(\s\(Total Count: \d+\))$/;
+
+        textElements.each(function () {
+            const textD3 = d3.select(this);
+            const originalNodeText = textD3.datum().data.name;
+            const x = parseFloat(textD3.attr("x") || 0);
+            const initialDy = textD3.attr("dy");
+            const textAnchor = textD3.attr("text-anchor");
+            const lineHeight = 1.1;
+
+            textD3.text(null);
+
+            let namePart = originalNodeText;
+            let countPartText = "";
+
+            const countMatch = originalNodeText.match(countRegex);
+            if (countMatch && originalNodeText.endsWith(countMatch[0])) {
+                namePart = originalNodeText.substring(0, originalNodeText.length - countMatch[0].length).trim();
+                countPartText = countMatch[0].trim();
+            }
+
+            const tokens = [];
+            namePart.split(/\s+/).filter(Boolean).forEach(word => {
+                tokens.push({ text: word, type: 'name' });
+            });
+            if (countPartText) {
+                tokens.push({ text: countPartText, type: 'count' });
+            }
+
+            if (tokens.length === 0 && originalNodeText) {
+                tokens.push({ text: originalNodeText, type: 'name' });
+            }
+
+            let currentTspan = textD3.append("tspan").attr("x", x).attr("dy", initialDy);
+            if (textAnchor === "end") currentTspan.attr("text-anchor", "end");
+
+            let lineTokens = [];
+
+            for (let i = 0; i < tokens.length; i++) {
+                const tokenObj = tokens[i];
+
+                lineTokens.push(tokenObj);
+                currentTspan.text(lineTokens.map(t => t.text).join(" "));
+
+                if (currentTspan.node().getComputedTextLength() > maxWidth && lineTokens.length > 1) {
+                    lineTokens.pop();
+
+                    currentTspan.text(null);
+                    lineTokens.forEach((prevToken, idx) => {
+                        currentTspan.append("tspan")
+                            .text((idx > 0 ? " " : "") + prevToken.text)
+                            .style("fill", textPartColors[prevToken.type] || textPartColors.name)
+                            .style("font-weight", prevToken.type === 'count' ? "bold" : "normal");
+                    });
+
+                    lineTokens = [tokenObj];
+                    currentTspan = textD3.append("tspan").attr("x", x).attr("dy", lineHeight + "em");
+                    if (textAnchor === "end") currentTspan.attr("text-anchor", "end");
+                }
+            }
+
+            currentTspan.text(null);
+            lineTokens.forEach((token, idx) => {
+                currentTspan.append("tspan")
+                    .text((idx > 0 ? " " : "") + token.text)
+                    .style("fill", textPartColors[token.type] || textPartColors.name)
+                    .style("font-weight", token.type === 'count' ? "bold" : "normal");
+            });
+
+            if (textD3.selectAll("tspan > tspan").empty() && textD3.select("tspan").text().length === 0 && originalNodeText) {
+                let t = textD3.select("tspan");
+                let displayText = originalNodeText;
+                t.text(displayText).style("fill", textPartColors.name);
+                if (t.node() && t.node().getComputedTextLength() > maxWidth && displayText.length > 20) {
+                    let estimatedChars = Math.floor(maxWidth / (t.node().getComputedTextLength()/displayText.length) );
+                    displayText = displayText.substring(0, Math.max(0, estimatedChars - 3)) + "...";
+                    t.text(displayText);
+                }
+            }
+        });
+    }
+  </script>
+</body>
+</html>

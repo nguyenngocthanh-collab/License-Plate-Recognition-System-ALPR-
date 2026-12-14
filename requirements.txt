@@ -3,7 +3,8 @@ opencv-python
 Pillow
 streamlit
 ultralytics
-easyocr
+fast-plate-ocr
+onnxruntime
 matplotlib
 pandas
 pytest
