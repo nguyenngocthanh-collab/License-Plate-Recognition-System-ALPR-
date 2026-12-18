@@ -1,70 +1,121 @@
-# License Plate Recognition System (ALPR)
+# Hệ thống nhận diện biển số xe (ALPR)
 
-An image-based automatic license plate recognition application built with Python, OpenCV, Ultralytics YOLO, EasyOCR, and Streamlit. The application detects plate regions, crops and preprocesses each detection, reads text, and displays boxes, confidence scores, and OCR results.
+Ứng dụng web nhận diện biển số từ ảnh tĩnh. Người dùng tải ảnh JPG/JPEG/PNG lên giao diện Streamlit; hệ thống phát hiện vùng biển số bằng YOLO, thử làm phẳng góc chụp, tiền xử lý ảnh, rồi đọc ký tự bằng Fast Plate OCR (CCT-S v2). Ứng dụng hiển thị kết quả, độ tin cậy, ảnh trung gian và thời gian xử lý.
 
-## Pipeline and architecture
+## Kiến trúc và luồng xử lý
 
-`Uploaded JPG/JPEG/PNG → BGR image → YOLO detector → Detection(bbox, confidence) → crop and grayscale/upscale → EasyOCR → RecognitionResult → Streamlit`
+```text
+Ảnh tải lên
+  → app.py: chuyển ảnh sang BGR, nhận cấu hình giao diện
+  → YOLO: phát hiện biển số, trả về Detection(bbox, confidence)
+  → Rectification: tìm bốn góc và làm phẳng phối cảnh
+       └─ nếu không thành công: dùng vùng cắt YOLO
+  → ImageProcessor: CLAHE tùy chọn, khử nhiễu tùy chọn, phóng đại Bicubic
+  → Fast Plate OCR: nhận dạng ký tự và độ tin cậy
+  → chuẩn hóa / hiệu chỉnh ký tự dễ nhầm theo định dạng biển số VN
+  → Streamlit: hiển thị kết quả, các bước trung gian và chỉ số so sánh tùy chọn
+```
 
-The Streamlit app is presentation-only; `RecognitionService` coordinates detection, image processing, and OCR. The detector and OCR reader are independent modules. `Detection` is defined once in `src/models/schemas.py`.
+`RecognitionService` điều phối các bước xử lý. Nếu YOLO không tìm thấy biển số, giao diện có thể tiếp tục với toàn bộ ảnh; cũng có tùy chọn bỏ qua YOLO cho ảnh chụp cận cảnh biển số.
+
+## Cấu trúc source cần biết
 
 ```text
 ALPR/
-├── app.py
+├── app.py                         # Giao diện Streamlit và điểm vào ứng dụng
 ├── models/
-│   └── license_plate_detector.pt
+│   └── license_plate_detector.pt  # Trọng số YOLO có sẵn
 ├── src/
+│   ├── services/
+│   │   └── recognition_service.py # Điều phối pipeline và lưu trace từng bước
 │   ├── core/
-│   │   ├── detector.py
-│   │   ├── image_processor.py
-│   │   └── ocr.py
-│   ├── models/schemas.py
-│   └── services/recognition_service.py
-└── tests/
+│   │   ├── detector.py            # YOLO: phát hiện và trả về bounding box
+│   │   ├── rectification.py       # Tìm bốn góc, biến đổi phối cảnh
+│   │   ├── image_processor.py     # Cắt ảnh, CLAHE, lọc nhiễu, phóng đại, metrics
+│   │   ├── ocr.py                 # Fast Plate OCR và hậu xử lý biển số VN
+│   │   ├── metrics.py             # Chuẩn hóa và so sánh với Ground Truth
+│   │   └── visualizer.py          # Vẽ khung phát hiện và đổi màu ảnh để hiển thị
+│   ├── models/
+│   │   └── schemas.py             # Detection, cấu hình và kết quả dùng chung
+│   ├── data/
+│   │   └── filter_dataset.py      # Script phụ trợ xử lý nhãn dataset, không chạy cùng app
+│   └── plate_detection/           # Interface cũ, không thuộc pipeline hiện tại
+└── tests/                         # Unit tests cho các thành phần chính
 ```
 
-## Setup
+### Đọc source theo thứ tự
 
-Python 3.10 or later is required. From the repository root:
+1. `ALPR/app.py` — xem giao diện, đầu vào ảnh, cấu hình pipeline và cách kết quả được trình bày.
+2. `ALPR/src/models/schemas.py` — nắm cấu trúc dữ liệu đi giữa các bước.
+3. `ALPR/src/services/recognition_service.py` — theo dõi luồng điều phối từ detection đến OCR.
+4. `ALPR/src/core/detector.py` và `ALPR/models/license_plate_detector.pt` — tìm hiểu phát hiện biển số.
+5. `ALPR/src/core/rectification.py` rồi `ALPR/src/core/image_processor.py` — xem cách làm phẳng và chuẩn bị ảnh.
+6. `ALPR/src/core/ocr.py` — xem nhận dạng, lọc độ tin cậy và hiệu chỉnh ký tự.
+7. `ALPR/src/core/metrics.py` và `ALPR/src/core/visualizer.py` — xem phần đánh giá và hiển thị phụ trợ.
+8. `ALPR/tests/` — đọc các ví dụ kiểm tra hành vi; test giả lập model/OCR nên không đánh giá độ chính xác thực tế.
+
+### Có thể bỏ qua khi chỉ muốn chạy hoặc đọc pipeline chính
+
+- `ALPR/image_processor.py` và `ALPR/ocr_reader.py`: prototype cũ dùng EasyOCR, không được `app.py` sử dụng.
+- `ALPR/src/plate_detection/`: interface cũ, không được pipeline hiện tại gọi.
+- `ALPR/src/data/filter_dataset.py`: công cụ ngoại tuyến để lọc nhãn dataset, không cần khi chạy ứng dụng.
+- `graphify-out/`, `ALPR/graphify-out/`: dữ liệu đồ thị/cache phân tích source, không phải thành phần ứng dụng.
+- `Bao_cao_ALPR_Nhom8_updated.docx` và `HUONG_DAN_DOC_CODE_VA_CHAY_APP.txt`: tài liệu tham khảo; các hướng dẫn cần thiết để cài và chạy đã được đưa vào README này.
+
+Không cần dataset huấn luyện để chạy ứng dụng: trọng số YOLO được cung cấp trong `ALPR/models/`. Không cần cài EasyOCR cho pipeline hiện tại.
+
+## Yêu cầu
+
+- Python 3.10 trở lên.
+- Git.
+- Kết nối Internet ở lần khởi chạy ứng dụng đầu tiên để tải model OCR ONNX nếu model chưa có trong cache.
+- Có thể chạy trên CPU. YOLO tự chọn CUDA khi PyTorch nhận diện được GPU tương thích; thiết lập GPU là tùy chọn.
+
+## Cài đặt và chạy
+
+Các lệnh sau chạy từ thư mục mà bạn muốn lưu dự án. Dùng `requirements.txt` ở thư mục gốc vì tệp này bao gồm cả dependencies chạy ứng dụng và `pytest`.
+
+### Linux / macOS
 
 ```bash
-python -m venv .venv
-# Linux/macOS
+git clone https://github.com/nguyenngocthanh-collab/License-Plate-Recognition-System-ALPR-.git
+cd License-Plate-Recognition-System-ALPR-
+python3 -m venv .venv
 source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-```
-
-The dependencies are listed in the root `requirements.txt`; `ALPR/requirements.txt` forwards to it for installs initiated from the application directory. For CUDA inference, install the PyTorch build compatible with your CUDA setup before/after the requirements install as directed by the official PyTorch selector. CPU inference is selected automatically when CUDA is unavailable.
-
-## Run the application
-
-```bash
 cd ALPR
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
-The detector uses the existing weights at `ALPR/models/license_plate_detector.pt`, resolved relative to its source file rather than the current working directory. The model is not retrained or replaced. YOLO weights are initialized once per process; Streamlit creates the service when recognition is requested. The first EasyOCR initialization may download its language model, so network access may be required on first use.
+### Windows PowerShell
 
-## Tests
+```powershell
+git clone https://github.com/nguyenngocthanh-collab/License-Plate-Recognition-System-ALPR-.git
+cd License-Plate-Recognition-System-ALPR-
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cd ALPR
+python -m streamlit run app.py
+```
 
-From the repository root:
+Nếu PowerShell chặn kích hoạt môi trường ảo, chạy lệnh sau trong cửa sổ PowerShell hiện tại rồi kích hoạt lại:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Khi Streamlit khởi động, mở địa chỉ được in trên terminal (mặc định là <http://localhost:8501>), tải ảnh lên và chờ kết quả. Có thể nhấn `Ctrl+C` trong terminal để dừng ứng dụng.
+
+## Chạy kiểm thử
+
+Từ thư mục gốc của repository:
 
 ```bash
 cd ALPR
 python -m pytest -q
 ```
 
-Unit tests mock model outputs and OCR results; they do not measure real-world detection/OCR accuracy. A real inference smoke test requires the model weights and EasyOCR language data.
-
-## Model and licensing
-
-The pretrained file is retained at `models/license_plate_detector.pt` and is the project's supplied model. Its upstream provenance/source URL is not included in the repository materials available here; the upstream repository does not provide an explicit license. Confirm permission and applicable terms before redistributing or using the weights commercially. The repository does not specify a license for the project code, model weights, or datasets.
-
-## Limitations
-
-- Recognition is limited to still images; video and live camera input are not implemented.
-- OCR output is normalized to uppercase alphanumeric characters and may not preserve spacing or plate formatting.
-- Detection and OCR accuracy depend on the supplied weights, image quality, lighting, and plate orientation.
-- CUDA behavior depends on a locally installed compatible PyTorch/CUDA stack; CPU is the fallback.
-- No database/history persistence is implemented.
+Unit tests kiểm tra logic bằng dữ liệu/model giả lập; để chạy nhận diện thực tế cần có trọng số trong `ALPR/models/` và cho phép tải model OCR ONNX khi khởi chạy lần đầu.
