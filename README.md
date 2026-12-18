@@ -59,7 +59,7 @@ Unit tests mock model outputs and OCR results; they do not measure real-world de
 
 ## Model and licensing
 
-The pretrained file is retained at `models/license_plate_detector.pt` and is the project's supplied model. Its upstream provenance/source URL is not included in the repository materials available here; the upstream repository does not provide an explicit license. Confirm permission and applicable terms before redistributing or using the weights commercially. This note does not alter the repository's Apache-2.0 license for project code or grant a license to model weights or datasets.
+The pretrained file is retained at `models/license_plate_detector.pt` and is the project's supplied model. Its upstream provenance/source URL is not included in the repository materials available here; the upstream repository does not provide an explicit license. Confirm permission and applicable terms before redistributing or using the weights commercially. The repository does not specify a license for the project code, model weights, or datasets.
 
 ## Limitations
 
