@@ -1,0 +1,152 @@
+HUONG DAN DOC SOURCE CODE & CHAY UNG DUNG ALPR
+==============================================
+
+Tai lieu nay giup ban nhanh chong nam bat cau truc ma nguon chinh cua he thong Nhan dien Bien so xe (ALPR), biet ro file nao quan trong can doc, file nao co the bo qua, va cach cai dat de chay ung dung Streamlit.
+
+
+1. TONG QUAN LUONG HOAT DONG (PIPELINE)
+--------------------------------------
+
+He thong nhan dau vao la anh phuong tien (JPG / JPEG / PNG) va xu ly qua 4 giai doan chinh:
+
+  Anh dau vao (RGB/BGR)
+     |
+     v
+  [1] Phat hien bien so (YOLO)      --> src/core/detector.py
+     |  Tra ve danh sach Detection(bbox, confidence)
+     v
+  [2] Lam phang / Cat bien so       --> src/core/rectification.py
+     |  Tim 4 goc & bien doi phoi canh (Perspective Transform) neu bien bi nghieng
+     |  (Neu that bai se fallback ve cat khung chu nhat trong image_processor.py)
+     v
+  [3] Tien xu ly anh toi gian       --> src/core/image_processor.py
+     |  Padding nhe -> CLAHE (tang tuong phan) -> Bilateral (tuy chon) -> Phong to 2x (Bicubic)
+     v
+  [4] Doc ky tu & Hau xu ly VN      --> src/core/ocr.py
+     |  Fast Plate OCR (ONNX: cct-s-v2-global-model) + sua loi nham ky tu bien so VN
+     v
+  Hien thi ket qua & Trace tung buoc tren Streamlit --> app.py
+
+
+2. BAN DO SOURCE CODE (CHI TAP TRUNG VAO CAC FILE CHINH)
+-------------------------------------------------------
+
+Toan bo ma nguon chay ung dung nam trong thu muc ALPR/. Ban nen doc theo thu tu tu giao dien -> dieu phoi -> cac module xu ly loi:
+
+A. Cac file cot loi (Nen doc)
+
+  1. ALPR/app.py
+     - Diem vao (Entrypoint) cua Streamlit.
+     - Chi lam nhiem vu giao dien: upload anh, thanh sidebar cau hinh tham so,
+       goi RecognitionService.recognize_detailed() va hien thi ket qua tung buoc
+       cung cac chi so danh gia.
+
+  2. ALPR/src/models/schemas.py
+     - Dinh nghia toan bo cau truc du lieu (Dataclasses) dung chung xuyen suot du an:
+       Detection, DetectorConfig, PreprocessConfig, OCRConfig, OCRDetail,
+       PlatePipelineTrace, PipelineTrace, RecognitionResult.
+     - Doc file nay truoc se hieu ngay du lieu di qua cac buoc co hinh dang gi.
+
+  3. ALPR/src/services/recognition_service.py
+     - Bo dieu phoi trung tam (RecognitionService).
+     - Ket noi Detector, Rectification, ImageProcessor va OCRReader thanh mot luong
+       hoan chinh: recognize() va recognize_detailed().
+
+  4. ALPR/src/core/detector.py
+     - Giai doan 1 (LicensePlateDetector).
+     - Nap trong so ALPR/models/license_plate_detector.pt bang ultralytics.YOLO
+       (tu chon GPU/CUDA neu co, khong thi chay CPU) de tim toa do khung bien so.
+
+  5. ALPR/src/core/rectification.py
+     - Giai doan 2 (rectify_plate).
+     - Phat hien 4 goc bien so trong vung crop de nan thang bien so bi nghieng/meo phoi canh.
+     - Neu khong du do tin cay se tu dong fallback ve cat khung chu nhat thong thuong.
+
+  6. ALPR/src/core/image_processor.py
+     - Giai doan 3 (ImageProcessor).
+     - Cat vung bien so (crop_plate), thuc hien tien xu ly toi gian (CLAHE, khu nhieu
+       Bilateral tuy chon, phong to 2x) va tinh cac chi so chat luong anh
+       (compute_image_metrics: do sang, do tuong phan, do net Laplacian, entropy).
+
+  7. ALPR/src/core/ocr.py
+     - Giai doan 4 (PlateOCRReader).
+     - Dung thu vien fast-plate-ocr (mo hinh ONNX cct-s-v2-global-model) de doc chuoi
+       ky tu tren bien so.
+     - Chua ham apply_vn_plate_confusion_fix de sua cac loi hay nham (vd: O <-> 0,
+       I <-> 1, B <-> 8) theo dung quy luat vi tri bien so Viet Nam
+       (auto, car_1_letter, moto_2_letter).
+
+  8. ALPR/src/core/visualizer.py
+     - Ve khung bounding box va do tin cay YOLO len anh (draw_yolo_detections),
+       chuyen doi he mau BGR <-> RGB (bgr_to_rgb) de hien thi len Streamlit.
+
+  9. ALPR/src/core/metrics.py
+     - Chuan hoa chuoi bien so (normalize_plate_text) va tinh cac chi so so sanh
+       voi Ground Truth (neu nguoi dung nhap o sidebar):
+       levenshtein_distance, character_accuracy, is_sequence_match.
+
+ 10. ALPR/models/license_plate_detector.pt
+     - File trong so mo hinh YOLO da huan luyen san de nhan dien bien so.
+
+B. Thu muc kiem thu (Doc khi can kiem tra logic)
+
+  - ALPR/tests/: Chua cac file unit test (test_app.py, test_detector.py,
+    test_image_processor.py, test_metrics.py, test_ocr.py, test_recognition.py,
+    test_rectification.py). Cac test nay mock model de chay nhanh, giup kiem tra
+    logic xu ly va pipeline.
+
+
+3. CAC FILE / THU MUC CO THE BO QUA KHI DOC CODE
+------------------------------------------------
+
+De do roi khi doc source code, ban co the bo qua nhung thanh phan sau vi chung la file cu (legacy), du lieu huan luyen, cache hoac tai lieu phu:
+
+  - ALPR/image_processor.py va ALPR/ocr_reader.py:
+    Code prototype doi dau (dung EasyOCR cu), khong duoc app.py su dung.
+  - ALPR/src/plate_detection/:
+    Interface stub cu, hien khong dung trong pipeline chinh.
+  - ALPR/src/data/filter_dataset.py:
+    Script phu dung de loc dataset, khong tham gia vao luc chay app.
+  - datasets/, runs/:
+    Du lieu anh va ket qua log huan luyen/thu nghiem mo hinh.
+  - .venv/, __pycache__/, .pytest_cache/, graphify-out/:
+    Thu muc moi truong ao, cache Python/pytest va do thi phu tro.
+  - Bao_cao_ALPR_Nhom8_updated.docx:
+    File bao cao Word.
+
+
+4. HUONG DAN CAI DAT VA CHAY UNG DUNG
+-------------------------------------
+
+Yeu cau moi truong:
+  - Python 3.10 tro len.
+  - Ket noi mang o lan chay dau tien de fast-plate-ocr tu tai model ONNX
+    (cct-s-v2-global-model) neu chua co trong cache.
+
+Buoc 1: Mo terminal tai thu muc goc du an
+  Dam bao ban dang dung o:
+  W:\Projects\License-Plate-Recognition-System-ALPR-
+
+Buoc 2: Kich hoat moi truong ao .venv
+  Neu du an da co san .venv:
+    .\.venv\Scripts\Activate.ps1
+
+  (Neu chua co .venv, tao moi va cai thu vien tu requirements.txt:)
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install -r requirements.txt
+
+Buoc 3: Di chuyen vao thu muc ALPR va chay Streamlit
+  LUU Y QUAN TRONG: Phai "cd ALPR" truoc khi chay "streamlit run app.py",
+  vi file app.py nam trong ALPR/ va cac lenh "from src..." ben trong code
+  tham chieu tuong doi tu thu muc ALPR/.
+
+    cd ALPR
+    streamlit run app.py
+
+  Sau khi chay thanh cong, mo trinh duyet va truy cap dia chi hien thi
+  tren terminal (mac dinh la http://localhost:8501).
+
+Buoc 4 (Tuy chon): Chay bo kiem thu Unit Test
+  Tu thu muc ALPR/:
+    python -m pytest -q
